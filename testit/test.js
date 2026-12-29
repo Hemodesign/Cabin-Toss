@@ -5,7 +5,7 @@ import { gesture } from '../src/ele.js';
 for (const mouse of [false, true]) {
   // Reitti: [dx, dy, kesto ms] peräkkäin, näyte 8 ms välein. Palauttaa heiton ja käännön.
   const path = (...legs) => { let x = 200, y = 650, t = 1000; const g = gesture({ x, y, t }, 1, mouse); for (const [dx, dy, ms] of legs) { if (!dx && !dy) { t += ms; continue; } const n = Math.max(1, Math.round(ms / 8)); for (let i = 1; i <= n; i++) g.move({ x: x + dx * i / n, y: y + dy * i / n, t: t + ms * i / n }); x += dx; y += dy; t += ms; } return g.end({ x, y, t: t + 4 }); };
-  const flick = [20, -300, 160], want = path([0, 0, mouse ? 0 : 50], flick), cases = {
+  const flick = [20, -300, 160], want = path([0, 0, mouse ? 0 : 10], flick), cases = {
     'pieni sivuheilutus': [[12, 2, 90], [-20, -2, 120], [8, 0, 80]], 'iso sivuheilutus': [[60, 4, 150], [-110, -6, 260], [50, 2, 150]], 'nopea sivuheilutus': [[45, 0, 60], [-90, 0, 90], [45, 0, 60]],
     'ylös ja alas': [[0, -40, 120], [0, 40, 120], [0, -35, 100], [0, 35, 100]], 'nopeasti ylös ja alas': [[0, -60, 60], [0, 60, 60], [0, -60, 60], [0, 60, 60]], 'pyöritys': [[25, -20, 90], [-10, 30, 90], [-35, 5, 90], [20, -15, 90]],
     'nosto ja tauko': [[0, -60, 200], [0, 0, 400]], 'tauko': [[0, 0, 900]], 'heilutus ja tauko': [[40, 5, 150], [-40, -5, 150], [0, 0, 500]], 'alas ja tauko': [[0, 80, 200], [0, 0, 400]], 'kääntö ja tauko': [[100, 5, 300], [0, 0, 300]], 'alas ja heti ylös': [[5, 60, 150], [0, -60, 40]], 'sivulle ja heti ylös': [[80, 0, 200]],
@@ -15,15 +15,19 @@ for (const mouse of [false, true]) {
     const dv = f.toss.v / want.toss.v - 1, dl = f.toss.len / want.toss.len - 1; console.log(mouse ? 'hiiri ' : 'sormi ', name.padEnd(24), 'nopeus', (dv * 100).toFixed(0) + ' %', 'pituus', (dl * 100).toFixed(0) + ' %');
     assert(Math.abs(dv) < .15 && Math.abs(dl) < .17, name); }
   // Nykivä laite: tapahtumia harvakseltaan, heiton pitää silti lähteä samalla nopeudella
-  for (const step of [16, 33, 50, 80, 120, 160]) for (const wig of [false, true]) { let t = 1000; const g = gesture({ x: 200, y: 650, t }, 1, mouse); if (wig) for (const x of [230, 170, 200]) g.move({ x, y: 650, t: t += Math.max(step, 60) }); else t += mouse ? 0 : 50;
+  for (const step of [16, 33, 50, 80, 120, 160]) for (const wig of [false, true]) { let t = 1000; const g = gesture({ x: 200, y: 650, t }, 1, mouse); if (wig) for (const x of [230, 170, 200]) g.move({ x, y: 650, t: t += Math.max(step, 60) }); else t += mouse ? 0 : 10;
     const t0 = t; while (t - t0 + step < 160) { t += step; g.move({ x: 200, y: 650 - 300 * (t - t0) / 160, t }); } const f = g.end({ x: 200, y: 350, t: t0 + 160 }); assert(f.toss, 'nykivä ' + step + wig); assert(Math.abs(f.toss.v / want.toss.v - 1) < .3, 'nykivä nopeus ' + step + ' ' + wig + ' ' + f.toss.v / want.toss.v); }
   for (const [name, legs] of Object.entries({ 'pelkkä kääntö': [[120, 8, 300]], 'hidas kääntö': [[90, -6, 1500]], 'nopea kääntö': [[-150, -20, 120]] })) { const f = path(...legs); assert(!f.toss, name); }
   for (const [name, legs] of Object.entries({ 'napautus': [[2, 1, 60]], 'heilutus ilman heittoa': [[30, 0, 100], [-30, 0, 100]], 'nosto ja pito': [[0, -200, 200], [0, 0, 600]], 'lyhyt': [[0, -40, 60]] })) assert(!path(...legs).toss, name);
 }
-// Takaheilautus: sama käden huippunopeus antaa saman heiton, aloitti liikkeen lähtökohdasta tai sen alta
-for (const mouse of [false, true]) { const swing = back => { let t = 0; const g = gesture({ x: 0, y: 600, t }, 1, mouse), PEAK = 3; if (back) for (let i = 1; i <= 25; i++) g.move({ x: 0, y: 600 + back * i / 25, t: t += 10 }); else t += mouse ? 0 : 50;
-    const L = 320 + back, T = L * Math.PI / 2 / PEAK, t0 = t; let y; for (; t < t0 + T;) { t += 4; y = 600 + back - L * (1 - Math.cos(Math.PI / 2 * Math.min(1, (t - t0) / T))); g.move({ x: 0, y, t }); } return g.end({ x: 0, y, t: t + 4 }).toss; };
-  const a = swing(0); for (const back of [15, 30, 60, 100, 150]) { const b = swing(back), d = b.v / a.v - 1; console.log(mouse ? 'hiiri ' : 'sormi ', 'takaheilautus', back, 'nopeus', (d * 100).toFixed(0) + ' %'); assert(Math.abs(d) < .13, 'takaheilautus ' + back); } }
+// Kapulan pitäminen kädessä ja takaheilautus: sama käden huippunopeus antaa saman heiton kuin suora pyyhkäisy.
+// Suorassa pyyhkäisyssä sormi on kosketuksessa jo vauhdissa, kädessä pidetty kapula kiihtyy levosta.
+for (const mouse of [false, true]) for (const PEAK of [1.6, 3, 4.5]) { const A = Math.asin(.3);
+  const swing = (held, back = 0) => { let t = 0; const g = gesture({ x: 0, y: 600, t }, 1, mouse); if (back) for (let i = 1; i <= 25; i++) g.move({ x: 0, y: 600 + back * i / 25, t: t += 10 }); t += held;
+    const L = 320 + back, w = PEAK / L, a = held || back ? 0 : A, y = q => 600 + back - L * (Math.cos(a) - Math.cos(a + q * w)), T = (Math.PI / 2 - a) / w; let q = 0; if (!held && !back) t += 12;
+    while (q < T) { q = Math.min(T, q + 8); g.move({ x: 0, y: y(q), t: t + q }); } return g.end({ x: 0, y: y(T), t: t + T + 4 }).toss; };
+  const a = swing(0), row = []; for (const [held, back] of [[300, 0], [3000, 0], [0, 30], [0, 100], [400, 60], [400, 150]]) { const d = swing(held, back).v / a.v - 1; row.push(`${held} ms/${back} px: ${(d * 100).toFixed(0)} %`); assert(Math.abs(d) < (mouse ? .2 : .15), `kädessä ${held} ${back} ${d}`); }
+  console.log(mouse ? 'hiiri' : 'sormi', 'huippu', PEAK, 'suora', a.v.toFixed(2), '| kädessä/takaveto', row.join(', ')); }
 // Säännöt
 let g = newGame();
 g = applyThrow(g, [12]).game; assert.equal(g.score, 12);

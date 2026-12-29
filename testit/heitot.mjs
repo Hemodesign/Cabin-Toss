@@ -48,7 +48,7 @@ if (process.argv[5]) { const [score, misses, v] = process.argv[5].split(',').map
   const back = +process.argv[7];
   await p.evaluate(back => { const c = document.getElementById('view'), k = Math.min(innerWidth / 440, innerHeight / 760); c.setPointerCapture = () => {}; const x = innerWidth / 2, y = innerHeight * .8;
     const f = (t, dy, ts) => { const e = new PointerEvent(t, { pointerId: 1, clientX: x, clientY: y + dy * k, bubbles: true }); Object.defineProperty(e, 'timeStamp', { value: 1e3 + ts }); c.dispatchEvent(e); };
-    f('pointerdown', 0, 0); let T = 0; if (back) { for (let i = 1; i <= 10; i++) f('pointermove', back * i / 10, T = i * 40); } else T = 50;
+    f('pointerdown', 0, 0); let T = 0; if (back) { for (let i = 1; i <= 10; i++) f('pointermove', back * i / 10, T = i * 40); } else T = 10;
     const n = Math.ceil((back / 1.4 + 160) / 20), a = T; for (let i = 1; i <= n; i++) f('pointermove', back - 1.4 * 20 * i, a + i * 20); f('pointerup', -1.4 * 185, a + back / 1.4 + 185); window.top_ = 0; (function m() { top_ = Math.max(top_, sim.log.translation().y); requestAnimationFrame(m); })(); }, back);
   await phase(['count']); await p.waitForTimeout(400); await p.mouse.click(190, 350); await phase(['aim']); console.log('alasveto', back, '|', await p.evaluate(() => `putosi x ${sim.land.x.toFixed(3)} z ${sim.land.z.toFixed(3)}, laki ${top_.toFixed(2)}`), '|', await txt());
 } else for (const v of [1.8, 1, 2.75]) { await p.waitForTimeout(1200); await swipe(v); await phase(['count']); await p.waitForTimeout(700); if (v === 1.8) await p.screenshot({ path: out + '-3.png' }); await phase(['aim']); console.log(await txt()); }

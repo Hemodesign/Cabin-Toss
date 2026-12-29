@@ -1,12 +1,12 @@
 // Heittoele: mitä sormi tai hiiri tekee kapulaan tarttumisen jälkeen. Ei riipu selaimesta, joten test.js testaa saman koodin.
 // Heiton ratkaisee vain viimeinen yhtenäinen liike ylöspäin. Sitä ennen kapulaa voi liikuttaa vapaasti ja pitää paikallaan.
 const CONE = 1.8;                       // heitossa on sivuliikettä enintään CONE kertaa nousun verran
+const ONSET = .3;
 const UP = 18, LEN = 70;                // lyhin heitto: nousu ja koko pituus (ruutu on 440 x 760 yksikköä)
 
 export function gesture({ x, y, t }, unit = 1, mouse = false) {
-  // Sormi viipyy hetken paikallaan jo tavallisen pyyhkäisyn alussa. LEAD lisää saman viiveen heittoon, jota ennen kapulaa on liikutettu.
-  const WIN = mouse ? 60 : 100, LEAD = mouse ? 0 : 58, LATE = mouse ? 25 : 60, PEAK = 90;
-  const first = { x, y, t };
+  const WIN = mouse ? 60 : 100, LATE = mouse ? 25 : 60, PEAK = 90;
+  const first = { x, y, t }; let fresh = true;      // fresh: suora pyyhkäisy, kapulaa ei ole vielä pidetty kädessä
   let base = y, p = first, s = [first], h = [first];
   let o = first, low = o, top = y;       // o = liikkeen alku aloituskohdan tasolla tai yllä, low = todellinen alku
 
@@ -25,16 +25,17 @@ export function gesture({ x, y, t }, unit = 1, mouse = false) {
     if (idle || n.y > top + 4 * unit) restart(n);
     else {
       top = Math.min(top, n.y);
-      if (n.y < base && p.y > base) { const k = (p.y - base) / (p.y - n.y); o = { x: p.x + (n.x - p.x) * k, y: base, t: p.t + (n.t - p.t) * k - LEAD }; }
-      else if (n.y >= base) o = { x: n.x, y: base, t: n.t - LEAD };
+      if (n.y < base && p.y > base) { const k = (p.y - base) / (p.y - n.y); o = { x: p.x + (n.x - p.x) * k, y: base, t: p.t + (n.t - p.t) * k }; }
+      else if (n.y >= base) o = { x: n.x, y: base, t: n.t };
     }
     p = n; if (h.at(-1).t < n.t || h.length === 1) h.push(n);
-    const f = stroke(n); return f.ok ? { len: f.len, v: mouse ? peak() : average(f, n) } : { len: 0, v: 0 };      // liike juuri nyt
+    const f = stroke(n); return f.ok ? { len: f.len, v: mouse ? peak() : average(n) } : { len: 0, v: 0 };      // liike juuri nyt
   }
   const rest = n => { if (n.y - base > 40 * unit) base = n.y; };       // lepo selvästi alempana: uusi aloituskohta
   function restart(n) {
+    fresh = false;
     h = [{ x: n.x, y: n.y, t: n.t }];
-    low = { x: n.x, y: n.y, t: n.t - LEAD }; top = n.y; o = { ...low, y: Math.min(n.y, base) };
+    low = { x: n.x, y: n.y, t: n.t }; top = n.y; o = { ...low, y: Math.min(n.y, base) };
   }
   // Hiirellä nopeus mitataan heilautuksen nopeimmasta PEAK millisekunnista:
   // hidas alku ei vähennä voimaa, eikä alempaa aloitettu heilautus lisää sitä.
@@ -49,18 +50,19 @@ export function gesture({ x, y, t }, unit = 1, mouse = false) {
     }
     return best;
   }
-  // Sormella nopeus on koko pyyhkäisyn keskinopeus. Selvästi alempaa aloitetussa heilautuksessa vauhti on lähtökohdalla jo valmiina,
-  // joten se mitataan liikkeen todellisesta alusta: takaheilautus ei lisää voimaa.
-  function average(f, e) {
-    const back = Math.max(0, (low.y - y) / unit), k = Math.min(1, Math.max(0, (back - 4) / 12));
-    const v = (a, extra) => Math.hypot(e.x - a.x, e.y - a.y) / unit / Math.max(e.t - a.t + extra, 16);      // pidempi matka ehtii kiihtyä enemmän: extra tasaa sen
-    return v(f.a, 0) + (Math.min(v(f.a, 0), v(low, back * .22)) - v(f.a, 0)) * k;
+  // Sormella nopeus on pyyhkäisyn keskinopeus. Suorassa pyyhkäisyssä sormi on kosketuksessa jo vauhdissa, joten mittaus alkaa siitä.
+  // Kädessä pidetyn kapulan heilautus mitataan siitä, kun vauhtia on ONSET-osuus huipusta: pitäminen, liikuttelu ja hidas alku eivät vaikuta.
+  function average(e) {
+    const v = (a, touch) => Math.hypot(e.x - a.x, e.y - a.y) / unit / Math.max(e.t - a.t + touch, 40); if (fresh) return v(first, 0);
+    const sp = h.map((n, i) => { let j = i; while (j > 0 && n.t - h[j].t < 20) j--; return i ? Math.hypot(n.x - h[j].x, n.y - h[j].y) / Math.max(n.t - h[j].t, 8) : 0; });
+    const peak = Math.max(...sp); let i = sp.indexOf(peak); while (i > 0 && sp[i] >= ONSET * peak) i--;
+    return v(h[i], 10);      // 10 ms: sormen viive ruudulle osuessa suorassa pyyhkäisyssä
   }
   // Irrotus: heitto { v yksikköä/ms, len yksikköä, dx, up } tai null. Hetken myöhästynyt irrotus lasketaan viimeisestä liikkeestä.
   function end(e) {
     const wait = far(e) > 4 ? 0 : e.t - p.t, last = wait > LATE ? p : (move(e), p);
     const f = stroke(last), held = wait > 250;
-    return { toss: !held && f.ok && f.len >= LEN ? { v: mouse ? peak() : average(f, last), len: f.len, dx: f.dx, up: f.up } : null, held: held && f.ok, short: f.up > 8 };
+    return { toss: !held && f.ok && f.len >= LEN ? { v: mouse ? peak() : average(last), len: f.len, dx: f.dx, up: f.up } : null, held: held && f.ok, short: f.up > 8 };
   }
   return { move, end };
 }
