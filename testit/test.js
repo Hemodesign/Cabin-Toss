@@ -17,9 +17,13 @@ for (const mouse of [false, true]) {
   // Nykivä laite: tapahtumia harvakseltaan, heiton pitää silti lähteä samalla nopeudella
   for (const step of [16, 33, 50, 80, 120, 160]) for (const wig of [false, true]) { let t = 1000; const g = gesture({ x: 200, y: 650, t }, 1, mouse); if (wig) for (const x of [230, 170, 200]) g.move({ x, y: 650, t: t += Math.max(step, 60) }); else t += mouse ? 0 : 50;
     const t0 = t; while (t - t0 + step < 160) { t += step; g.move({ x: 200, y: 650 - 300 * (t - t0) / 160, t }); } const f = g.end({ x: 200, y: 350, t: t0 + 160 }); assert(f.toss, 'nykivä ' + step + wig); assert(Math.abs(f.toss.v / want.toss.v - 1) < .3, 'nykivä nopeus ' + step + ' ' + wig + ' ' + f.toss.v / want.toss.v); }
-  for (const [name, legs] of Object.entries({ 'pelkkä kääntö': [[120, 8, 300]], 'hidas kääntö': [[90, -6, 1500]], 'nopea kääntö': [[-150, -20, 120]] })) { const f = path(...legs); assert(!f.toss && Math.abs(f.rot) > 50, name); }
+  for (const [name, legs] of Object.entries({ 'pelkkä kääntö': [[120, 8, 300]], 'hidas kääntö': [[90, -6, 1500]], 'nopea kääntö': [[-150, -20, 120]] })) { const f = path(...legs); assert(!f.toss && (mouse ? f.rot === 0 : Math.abs(f.rot) > 50), name); }
   for (const [name, legs] of Object.entries({ 'napautus': [[2, 1, 60]], 'heilutus ilman heittoa': [[30, 0, 100], [-30, 0, 100]], 'nosto ja pito': [[0, -200, 200], [0, 0, 600]], 'lyhyt': [[0, -40, 60]] })) assert(!path(...legs).toss, name);
 }
+// Takaheilautus hiirellä: sama käden huippunopeus antaa saman heiton, aloitti liikkeen lähtökohdasta tai sen alta
+{ const swing = back => { let t = 0; const g = gesture({ x: 0, y: 600, t }, 1.15, true), PEAK = 3; for (let i = 1; i <= 25; i++) g.move({ x: 0, y: 600 + back * i / 25, t: t += 10 });
+    const L = 320 + back, T = L * Math.PI / 2 / PEAK, t0 = t; let y; for (; t < t0 + T;) { t += 4; y = 600 + back - L * (1 - Math.cos(Math.PI / 2 * Math.min(1, (t - t0) / T))); g.move({ x: 0, y, t }); } return g.end({ x: 0, y, t: t + 4 }).toss; };
+  const a = swing(0); for (const back of [30, 60, 100, 150]) { const b = swing(back); console.log('takaheilautus', back, 'nopeus', ((b.v / a.v - 1) * 100).toFixed(0) + ' %'); assert(Math.abs(b.v / a.v - 1) < .12, 'takaheilautus ' + back); } }
 // Säännöt
 let g = newGame();
 g = applyThrow(g, [12]).game; assert.equal(g.score, 12);

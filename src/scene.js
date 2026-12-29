@@ -81,9 +81,9 @@ export function makeLog() {
 // Ladattavassa yhden tiedoston versiossa kuvat ovat sivun sisällä (tyokalut/paketoi.mjs)
 export const asset = path => globalThis.FILES?.[path] ?? path;
 
-const yard = { span: 60, horizon: .45, center: .385, tint: [1.38, 1.62, 1.2], blades: '#ffffff', sky: '#6f9fc4', sun: ['#ffd8a0', 2.9, -6, 3.3, .4], look: [[-.9, -.55, -7], [-2, .62, -8]] };
+const yard = { span: 60, horizon: .45, center: .385, tint: [1.38, 1.62, 1.2], blades: '#ffffff', sky: '#6f9fc4', sun: ['#ffd8a0', 2.9, -6, 3.3, .4], look: [[-.9, -.55, -7], [.7, .62, -8]] };
 export const VIEWS = {
-  puisto: { name: 'Puisto', img: 'img/puisto.jpg', span: 36, horizon: .519, center: .5, tint: [1.55, 1.95, 2.5], blades: '#ffffff', sky: '#5f8fd0', sun: ['#fff0d2', 3.0, -5, 4.2, 1.6], look: [[-.75, -.75, -7], [-1.6, .5, -8]] },
+  puisto: { name: 'Puisto', img: 'img/puisto.jpg', span: 36, horizon: .519, center: .5, tint: [1.55, 1.95, 2.5], blades: '#ffffff', sky: '#5f8fd0', sun: ['#fff0d2', 3.0, -5, 4.2, 1.6], look: [[-.75, -.75, -7], [-.6, .5, -8]] },
   kevat: { ...yard, name: 'Kevät', img: 'img/kevat.jpg', tint: [1.45, 1.75, 2.1], blades: '#d8ffb0', sky: '#8fb2dc', sun: ['#fff0d8', 2.9, -6, 3.3, .4] },
   kesa: { ...yard, name: 'Kesä', img: 'img/yard.jpg' },
   syksy: { ...yard, name: 'Syksy', img: 'img/syksy.jpg', tint: [1.35, 1.35, 1.0], blades: '#ffe08a', leaves: true },

@@ -49,7 +49,7 @@ details ul{margin:0;padding-left:20px;font-size:15px}details li{margin-bottom:6p
 #log{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 14px;padding:0;list-style:none}
 #log li{padding:2px 8px;border-radius:6px;background:var(--burn);color:var(--white);font-weight:700;font-size:15px}
 #log li.zero{background:var(--red)}
-@media(min-width:700px){#sheet{align-items:center;justify-content:flex-start;padding-left:7vw}}
+@media(min-width:700px){#sheet{align-items:center}}
 @media(max-height:560px){#throws{top:80px}#hint{bottom:10px}#banner{top:12%}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 #woods{display:grid;grid-template-columns:1fr 1fr}

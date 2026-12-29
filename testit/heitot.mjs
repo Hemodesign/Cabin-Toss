@@ -2,7 +2,7 @@
 import { createRequire } from 'node:module'; import http from 'node:http'; import fs from 'node:fs';
 const { chromium } = createRequire('/')('playwright'); const out = process.argv[2];
 const mime = { html: 'text/html', js: 'text/javascript', css: 'text/css', jpg: 'image/jpeg', png: 'image/png', json: 'application/json', woff2: 'font/woff2' };
-const srv = http.createServer((q, r) => { const f = '.' + (q.url === '/' ? '/index.html' : q.url); if (!fs.existsSync(f)) return r.writeHead(404).end(); r.writeHead(200, { 'content-type': mime[f.split('.').pop()] }); r.end(q.url === '/src/game.js' ? fs.readFileSync(f, 'utf8') + '\nwindow.sim = sim; window.ote = () => !!g?.throwing;' : fs.readFileSync(f)); }).listen(0);
+const srv = http.createServer((q, r) => { const f = '.' + (q.url === '/' ? '/index.html' : q.url); if (!fs.existsSync(f)) return r.writeHead(404).end(); r.writeHead(200, { 'content-type': mime[f.split('.').pop()] }); r.end(q.url === '/src/game.js' ? fs.readFileSync(f, 'utf8') + '\nwindow.sim = sim; window.ote = () => !!g?.ele;' : fs.readFileSync(f)); }).listen(0);
 const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const p = await b.newPage({ viewport: { width: +(process.argv[3] || 390), height: +(process.argv[4] || 780) } });
 p.on('console', m => ['error', 'warning'].includes(m.type()) && !/GPU stall|fonts/.test(m.text()) && console.log(m.type(), m.text().slice(0, 300))); p.on('pageerror', e => console.log('VIRHE', e.message));
@@ -11,7 +11,7 @@ await p.waitForSelector('#go:enabled', { timeout: 40000 }); await p.waitForTimeo
 await p.screenshot({ path: out + '-1.png' }); await p.click('#go'); await p.waitForTimeout(4000); await p.screenshot({ path: out + '-2.png' });
 const W = p.viewportSize(), txt = () => p.evaluate(() => ['score', 'need', 'count', 'hint', 'throws'].map(i => document.getElementById(i).innerText.replace(/\n/g, ' ')).join(' | ') + ' | ' + document.getElementById('banner').innerText.replace(/\n/g, ' '));
 // Pyyhkäisy synteettisillä aikaleimoilla: v = yksikköä/ms (ruutu 440 x 760), kesto 170 ms
-const swipe = v => p.evaluate(v => { const c = document.getElementById('view'), k = Math.min(innerWidth / 440, innerHeight / 760); c.setPointerCapture = () => {}; const x = innerWidth / 2, y = innerHeight * .88;
+const swipe = v => p.evaluate(v => { const c = document.getElementById('view'), k = Math.min(innerWidth / 440, innerHeight / 760); c.setPointerCapture = () => {}; const x = innerWidth / 2, y = innerHeight * (innerWidth > innerHeight * 1.2 ? .78 : .88);
   const f = (t, ts) => { const e = new PointerEvent(t, { pointerId: 1, clientX: x, clientY: y - v * ts * k, bubbles: true }); Object.defineProperty(e, 'timeStamp', { value: 1e3 + ts }); c.dispatchEvent(e); };
   f('pointerdown', 0); for (let i = 1; i <= 8; i++) f('pointermove', i * 20); f('pointerup', 170); }, v);
 const phase = f => p.waitForFunction(f => f.includes(document.body.dataset.phase), f, { timeout: 40000 });

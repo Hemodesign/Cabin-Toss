@@ -12,12 +12,17 @@ const MAX_D = 10;                       // näppäimistöheiton yläraja (m)
 // Heiton pituus tulee pyyhkäisyn nopeudesta: v = koko pyyhkäisyn keskinopeus
 // yksikköinä millisekunnissa, kun ruutu on 440 x 760 yksikköä: 1 jää puolitiehen, 1,5 yltää eturiviin, 2 keskelle.
 const REACH = [[0, 1.3], [1, 2.3], [1.5, 3.4], [2, 3.6], [2.3, 3.75], [2.75, 4.7], [3.5, 7], [5, 10]];
-const reach = v => {
-  const i = REACH.findIndex(p => p[0] >= v); if (i < 0) return 10; if (i === 0) return 1.3;
-  const [a, b] = [REACH[i - 1], REACH[i]]; return a[1] + (b[1] - a[1]) * (v - a[0]) / (b[0] - a[0]);
+// Käsi heilauttaa hiirtä nopeammin kuin sormea, ja nopeus vaihtelee enemmän: tavallinen heilautus osuu keilojen tasalle ja kova yltää 7 metriin
+const REACH_MOUSE = [[0, 1.3], [.6, 2.3], [1.1, 3.35], [1.4, 3.55], [2.6, 3.7], [3.4, 3.95], [4.5, 4.8], [6, 5.8], [8, 7]];
+const MOUSE = 1.15;                     // hiirieleen yksikkö pikseleinä: käden liike on sama ikkunan koosta riippumatta
+const reach = (v, R = REACH) => {
+  const i = R.findIndex(p => p[0] >= v); if (i < 0) return R.at(-1)[1]; if (i === 0) return 1.3;
+  const [a, b] = [R[i - 1], R[i]]; return a[1] + (b[1] - a[1]) * (v - a[0]) / (b[0] - a[0]);
 };
 // Pyyhkäisyn pituus -> lähtökulma (rad): lyhyt lentää matalana, pitkä kaartaa korkealta
 const arc = len => 0.2 + 0.45 * clamp(len / 650, 0, 1) ** 1.35;
+// Pitkä hiiriheitto kaartaa aina korkealta, ettei kapula iskeydy keiloihin matalana ja luonnottoman lujaa
+const arcMouse = (len, dist) => Math.max(arc(len), .2 + .12 * (dist - 3.6));
 const SLOWMO = 0.75;                    // kapulan lento ennen maakosketusta, osuus todellisesta nopeudesta
 const CAM = { y: 1.15, z: 0.3 };
 
@@ -117,7 +122,7 @@ const callTurn = () => { if (multi()) banner(mine(), 'heittää', 1500, true); }
 function start(fresh) {
   if (fresh || match.over || !same()) { match = newMatch(store.names, store.elim); who = 0; game = match.players[0].game; store.saved = null; save(); sim.place(startLayout()); turn = 0; }
   $('sheet').hidden = true; $('hud').hidden = false; phase = 'aim'; aimHome();
-  pull = 0; syncPins(); hud(); callTurn();
+  pull = hand.x = hand.y = 0; syncPins(); hud(); callTurn();
 }
 $('go').onclick = () => start(false);
 $('fresh').onclick = () => start(true);
@@ -168,7 +173,7 @@ $('menuBtn').onclick = () => { if (phase === 'aim') { phase = 'title'; sheet('me
 
 // --- Heitto ---
 const startPoint = () => {
-  const ang = pitch() + fov * Math.PI / 180 * .37, r = 1.5, z = CAM.z - r;
+  const ang = pitch() + fov * Math.PI / 180 * (camera.aspect > 1.2 ? .28 : .37), r = 1.5, z = CAM.z - r;
   return { x: -Math.sin(yaw) * z, y: Math.max(.3, CAM.y - r * Math.tan(ang)), z: z * Math.cos(yaw) };
 };
 const pitch = () => Math.atan2(CAM.y - PIN_H / 2, focus + CAM.z) - aimFov() * Math.PI / 180 * .1;
@@ -176,9 +181,19 @@ const pitch = () => Math.atan2(CAM.y - PIN_H / 2, focus + CAM.z) - aimFov() * Ma
 const near = () => camera.aspect > 1.2 ? .8 : 1;
 const aimFov = () => near() * clamp(2 * Math.atan(1.2 / (focus + .3)) * 180 / Math.PI, 17, 40);
 function toss(dist, side, el) {
-  const s = startPoint(); yaw = clamp(yaw + side, -1.3, 1.3);
+  const s = startPoint(); slide.copy(log.position).sub(s); yaw = clamp(yaw + side, -1.3, 1.3);
   sim.launch({ start: s, yaw, dist: clamp(dist, 1.3, 12), turn, el });
-  phase = 'fly'; clock = 0; saidLast = false; pull = 0; power = 0; hud();
+  phase = 'fly'; clock = 0; saidLast = false; pull = hand.x = hand.y = 0; power = 0; hud();
+}
+
+// Kapula kädessä: hiirellä se seuraa osoitinta vapaasti joka suuntaan, myös lähtökohdan alle ja lähemmäs heittäjää.
+// Heitto lasketaan aina lähtöpisteestä. slide = ero, joka häivytetään lennon alussa, jotta kapula lähtee siitä missä se on.
+const hand = { x: 0, y: 0 }, slide = new T.Vector3(), hv = new T.Vector3();
+function carry() {
+  camera.updateMatrixWorld(); hv.copy(log.position).applyMatrix4(camera.matrixWorldInverse);
+  const t = Math.tan(camera.fov * Math.PI / 360), m = 2 * t / innerHeight, up = -hand.y / innerHeight, w = t * camera.aspect;
+  const x = clamp(hv.x / -hv.z + hand.x * m, -.94 * w, .94 * w), y = clamp(hv.y / -hv.z - hand.y * m, -.93 * t, .93 * t), d = -hv.z * (1 + clamp(up, -.25, 1) * (up < 0 ? .8 : .5));
+  log.position.set(x * d, y * d, -d).applyMatrix4(camera.matrixWorld);
 }
 
 let g = null; const cv = $('view');
@@ -200,7 +215,7 @@ cv.addEventListener('pointerdown', e => {
   if ($('banner').className) $('banner').hidden = true;
   cv.setPointerCapture(e.pointerId);
   g = { id: e.pointerId, x: e.clientX, y: e.clientY, yaw, turn0: turn, rot: 0 };
-  if (onLog(e.clientX, e.clientY)) g.ele = gesture(at(e), Math.min(innerWidth / 440, innerHeight / 760), e.pointerType === 'mouse');
+  if (onLog(e.clientX, e.clientY)) g.ele = gesture(at(e), (g.mouse = e.pointerType === 'mouse') ? MOUSE : Math.min(innerWidth / 440, innerHeight / 760), g.mouse);
 });
 const at = e => ({ x: e.clientX, y: e.clientY, t: e.timeStamp });
 // Kapulan kulma seuraa sivuttaista vetoa. Heiton alkaessa se palaa siihen, mikä se oli ennen heittoliikettä.
@@ -209,7 +224,7 @@ const cursor = e => { if (e.pointerType === 'mouse') cv.style.cursor = g ? 'grab
 cv.addEventListener('pointermove', e => {
   cursor(e);
   if (!g || e.pointerId !== g.id) return;
-  if (g.ele) { let f; for (const c of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) f = g.ele.move(at(c)); spin(f); pull = clamp(f.lift / innerHeight, -.3, 0); }
+  if (g.ele) { let f; for (const c of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) f = g.ele.move(at(c)); spin(f); if (g.mouse) { hand.x = e.clientX - g.x; hand.y = e.clientY - g.y; } else pull = clamp(f.lift / innerHeight, -.3, 0); }
   else { const w = 2 * Math.atan(Math.tan(fov * Math.PI / 360) * camera.aspect); yaw = clamp(g.yaw - (e.clientX - g.x) / innerWidth * w, -1.1, 1.1); }
 });
 const drop = e => {
@@ -219,13 +234,20 @@ const drop = e => {
   if (phase !== 'aim') return;
   if (f) {
     // Pyyhkäisyn vinous kääntää heittoa
-    if (e.type === 'pointerup' && f.toss) return toss(reach(f.toss.v), clamp(Math.atan2(f.toss.dx, Math.max(f.toss.up, 1)) * .3, -.25, .25), arc(f.toss.len));
+    if (e.type === 'pointerup' && f.toss) { const dist = q.mouse ? reach(f.toss.v, REACH_MOUSE) : reach(f.toss.v); return toss(dist, clamp(Math.atan2(f.toss.dx, Math.max(f.toss.up, 1)) * .3, -.25, .25), q.mouse ? arcMouse(f.toss.len, dist) : arc(f.toss.len)); }
     pull = 0; if (f.held) $('hint').textContent = 'Päästä irti kesken heilautuksen'; else if (f.short) $('hint').textContent = 'Pyyhkäise pidemmälle ylöspäin';
   } else if (e.type === 'pointerup' && Math.hypot(e.clientX - q.x, e.clientY - q.y) < 9) {
     const L = sim.layout().map(p => { const v = new T.Vector3(p.x, PIN_H / 2, p.z).project(camera); return { ...p, d: Math.hypot((v.x + 1) / 2 * innerWidth - e.clientX, (1 - v.y) / 2 * innerHeight - e.clientY) }; });
     const c = L.reduce((a, b) => a.d < b.d ? a : b); if (c.d < 60) { aimAt(c); hud(); }
   }
 };
+// Hiiren rulla kääntää kapulaa, myös kädessä
+let wheel = 0;
+cv.addEventListener('wheel', e => {
+  if (phase !== 'aim' || e.ctrlKey) return;
+  if (Math.abs(Math.sin(wheel - turn)) > .1) wheel = turn;     // kulmaa on vaihdettu muualta
+  wheel += clamp(e.deltaY * (e.deltaMode ? 33 : 1), -100, 100) / 100 * 15 * DEG; setTurn(wheel);
+}, { passive: true });
 cv.addEventListener('pointerup', drop); cv.addEventListener('pointercancel', drop);
 
 const keys = new Set();
@@ -291,7 +313,7 @@ function frame(ms) {
   if (phase === 'fly') {
     acc += dt * (sim.land ? 1 : SLOWMO); let done = false;
     while (acc >= 1 / 240 && !done) { acc -= 1 / 240; done = sim.step(); }
-    syncPins(); copy(log, sim.log);
+    syncPins(); copy(log, sim.log); const k = clamp(1 - clock / .4, 0, 1); log.position.addScaledVector(slide, k * k * (3 - 2 * k));
     if (done) { acc = 0; count(); }
   }
   if (phase === 'count' && clock > (tags.length ? 1.7 : 1)) beginLift();
@@ -322,6 +344,8 @@ function frame(ms) {
   if (phase === 'aim') {
     const s = startPoint(), away = -pull * 1.2;
     log.position.set(s.x + Math.sin(yaw) * away, s.y - pull * .5, s.z - Math.cos(yaw) * away);
+    if (!(g?.ele && g.mouse)) { const k = Math.exp(-dt * 12); hand.x *= k; hand.y *= k; }      // irti päästetty kapula palaa lähtökohtaan
+    if (Math.hypot(hand.x, hand.y) > .5) carry();
     qy.setFromAxisAngle(UP, turn - yaw);
     qa.setFromEuler(new T.Euler(0, 0, Math.PI / 2)).premultiply(qy); log.quaternion.slerp(qa, 1 - Math.exp(-dt * (g?.turning ? 40 : 14)));
   }
