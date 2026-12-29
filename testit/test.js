@@ -67,15 +67,14 @@ for (const mouse of [false, true]) {
   const calm = (L, T, held, lift, back = 0) => { let t = 0; const g = gesture({ x: 0, y: 600, t }, 1, mouse), t0 = held; for (let q = 8; q <= T; q += 8) { const u = q / T; g.move({ x: 0, y: 600 - L * u * u * (3 - 2 * u), t: t = t0 + q }); }
     for (let i = 1; back && i <= 10; i++) g.move({ x: 0, y: 600 - L + back * i / 10, t: t += 8 }); for (let q = 16; q < lift; q += 16) g.move({ x: 0, y: 600 - L + back + (q % 32 ? .3 : 0), t: t + q }); return g.end({ x: 0, y: 600 - L + back, t: t + lift }); };
   for (const L of [230, 300, 380]) for (const T of [200, 304, 400]) for (const held of [0, 500]) for (const lift of [5, 70, 140, 200]) {
-    const f = calm(L, T, held, lift).toss, name = `rauhallinen ${mouse ? 'hiiri' : 'sormi'} ${L} yks ${T} ms, pito ${held}, irrotus ${lift}`; assert(f, name); const d = aim(f, mouse, { x: 0, y: .9, z: -1.4 }).dist; assert(d > 3.45 && d < 3.75, `${name}: ${d}`); }
+    const f = calm(L, T, held, lift).toss, name = `rauhallinen ${mouse ? 'hiiri' : 'sormi'} ${L} yks ${T} ms, pito ${held}, irrotus ${lift}`; assert(f, name); const d = aim(f, mouse).dist; assert(d > 3.45 && d < 3.75, `${name}: ${d}`); }
   assert(!calm(300, 304, 0, 400).toss, 'pysähdys peruu heiton'); assert(!calm(300, 304, 0, 30, 120).toss, 'takaisin vedetty ei lähde');
 }
-// Heitot sormella ja hiirellä: nopea ja lyhyt liike on matala ja osuu, nopea ja pitkä lentää kauas, rauhallinen ja pitkä on korkea ja lyhyt
-for (const mouse of [false, true]) { const go = (v, len) => { let top = 0, hits = 0, a; for (let i = 0; i < 6; i++) { const start = { x: 0, y: .57 + len * .00115, z: -1.4 }, s = createSim(); a = aim({ v: v * (1 + (i - 2.5) * .01), len }, mouse, start); s.launch({ start, yaw: (i - 2.5) * .01, dist: Math.max(a.dist, 1.7), el: a.el }); const y0 = start.y; while (!s.step()) top = Math.max(top, s.log.translation().y - y0); hits += s.result().fallen.length > 0; } console.log(mouse ? 'hiiri  ' : 'puhelin', 'v', v, 'pituus', len, '->', a.dist.toFixed(2), 'm, nousu', top.toFixed(2), 'm, osumia', hits + '/6'); return { dist: a.dist, top, hits }; };
-  for (const v of mouse ? [4.5, 5.5, 7] : [3.2, 3.6, 4.2]) for (const len of [150, 220]) { const r = go(v, len); assert(r.top < .03 && r.hits >= 4, 'matala ja nopea'); }
-  // Perusheitto nousee ensin selvään kaareen ja putoaa sitten eturiviin
-  for (const v of mouse ? [.8, 1.6, 2.4, 3.2] : [.8, 1.5, 2, 2.4]) for (const len of [150, 220, 300]) { const r = go(v, len); assert(r.top > .05 && r.hits >= 5 && r.dist > 3.45 && r.dist < 3.7, 'perusheiton kaari'); }
-  assert(go(mouse ? 6 : 3.6, 480).dist > 5, 'pitkä'); const h = go(mouse ? 1.2 : 1.4, 520); assert(h.top > .1 && h.dist < 3.2, 'korkea ja lyhyt'); assert(go(1.8, 300).hits >= 5, 'tavallinen'); }
+// Heitot sormella ja hiirellä: nopeus määrää pituuden ja liikkeen pituus kaaren
+for (const mouse of [false, true]) { const go = (v, len) => { let top = 0, hits = 0, a; for (let i = 0; i < 6; i++) { const start = { x: 0, y: .57 + len * .00115, z: -1.4 }, s = createSim(); a = aim({ v: v * (1 + (i - 2.5) * .01), len }, mouse); s.launch({ start, yaw: (i - 2.5) * .01, dist: Math.max(a.dist, 1.7), el: a.el }); const y0 = start.y; while (!s.step()) top = Math.max(top, s.log.translation().y - y0); hits += s.result().fallen.length > 0; } console.log(mouse ? 'hiiri  ' : 'puhelin', 'v', v, 'pituus', len, '->', a.dist.toFixed(2), 'm, nousu', top.toFixed(2), 'm, osumia', hits + '/6'); return { dist: a.dist, top, hits }; };
+  // Perusheitto nousee selvään kaareen ja putoaa eturiviin, hidas jää lyhyeksi, nopea lentää yli ja pitkä liike kaartaa korkeammalta
+  for (const v of mouse ? [.9, 1.4, 2, 2.8] : [.9, 1.4, 1.9, 2.3]) for (const len of [150, 240, 340]) { const r = go(v, len); assert(r.top > .05 && r.hits >= 5, 'perusheitto'); }
+  assert(go(.32, 240).dist < 2.6, 'lyhyt'); assert(go(mouse ? 6 : 3.3, 240).dist > 5, 'pitkä'); assert(go(1.5, 480).top > go(1.5, 200).top + .05, 'kaari'); }
 // Monta heittoa peräkkäin
 { const s = createSim(); let g = newGame(), n = 0;
   while (!g.over && n++ < 60) { const L = s.layout(), need = 50 - g.score, t = L.find(p => p.n === need) || L[n % 12];

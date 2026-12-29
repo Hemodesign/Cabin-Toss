@@ -2,7 +2,7 @@
 import * as T from 'three';
 import { ready, createSim, newMatch, playTurn, ranking, startLayout, PIN_H, LOG_H, R } from './sim.js';
 import { gesture } from './ele.js';
-import { aim, arc, lower, MOUSE } from './heitto.js';
+import { aim, arc, MOUSE } from './heitto.js';
 import { buildScene, makePin, makeLog, setWood, asset, VIEWS, WOODS } from './scene.js';
 
 const $ = id => document.getElementById(id);
@@ -179,8 +179,8 @@ const near = () => camera.aspect > 1.2 ? .8 : 1;
 const aimFov = () => near() * clamp(2 * Math.atan(1.2 / (focus + .3)) * 180 / Math.PI, 17, 40);
 // Heitto lähtee siitä, missä kapula on kädessä, ja siinä asennossa, johon se on käännetty.
 const face = (q = new T.Quaternion()) => q.setFromAxisAngle(YAX, -yaw);
-function toss(plan, side) {
-  const p = log.position, s = { x: p.x, y: clamp(p.y, .3, 1.5), z: p.z }, { dist, el } = plan(s), rot = face().multiply(pose); yaw = clamp(yaw + side, -1.3, 1.3);
+function toss({ dist, el }, side) {
+  const p = log.position, s = { x: p.x, y: clamp(p.y, .3, 1.5), z: p.z }, rot = face().multiply(pose); yaw = clamp(yaw + side, -1.3, 1.3);
   sim.launch({ start: s, yaw, dist: clamp(dist, Math.hypot(s.x, s.z) + .3, 12), el, rot });
   phase = 'fly'; clock = 0; saidLast = false; pull = hand.x = hand.y = 0; power = 0; hud();
 }
@@ -247,7 +247,7 @@ const drop = e => {
   if (f && q.kind === 'spin' && FLING(f.toss)) { setPose(q.kept); q.kind = 'hold'; }
   if (f && q.kind === 'hold') {
     // Pyyhkäisyn vinous kääntää heittoa
-    if (e.type === 'pointerup' && f.toss) return toss(s => aim(f.toss, q.mouse, s), clamp(Math.atan2(f.toss.dx, Math.max(f.toss.up, 1)) * .3, -.25, .25));
+    if (e.type === 'pointerup' && f.toss) return toss(aim(f.toss, q.mouse), clamp(Math.atan2(f.toss.dx, Math.max(f.toss.up, 1)) * .3, -.25, .25));
     if (f.held) $('hint').textContent = 'Päästä irti kesken heilautuksen'; else if (f.short) $('hint').textContent = 'Pyyhkäise pidemmälle ylöspäin';
   } else if (f && !tap) settle();
   else if (e.type === 'pointerup' && tap) {
@@ -271,7 +271,7 @@ addEventListener('keydown', e => {
   if (e.key === ' ') { e.preventDefault(); if (!e.repeat) charge = 0; }
   if (e.key.toLowerCase() === 'k' && !e.repeat) $('turn').click();
 });
-addEventListener('keyup', e => { keys.delete(e.key); if (e.key === ' ' && charge !== null) { const p = power; charge = null; if (phase === 'aim') toss(s => ({ dist: p, el: lower(arc(300), s.y) }), 0); } });
+addEventListener('keyup', e => { keys.delete(e.key); if (e.key === ' ' && charge !== null) { const p = power; charge = null; if (phase === 'aim') toss({ dist: p, el: arc(300) }, 0); } });
 addEventListener('blur', () => { keys.clear(); if (charge !== null) { charge = null; power = 0; } });
 
 // --- Heiton vaiheet ---
