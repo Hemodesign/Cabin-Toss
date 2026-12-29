@@ -11,7 +11,7 @@ await p.waitForSelector('#go:enabled', { timeout: 40000 }); await p.waitForTimeo
 await p.screenshot({ path: out + '-1.png' }); await p.click('#go'); await p.waitForTimeout(4000); await p.screenshot({ path: out + '-2.png' });
 const W = p.viewportSize(), txt = () => p.evaluate(() => ['score', 'need', 'count', 'hint', 'throws'].map(i => document.getElementById(i).innerText.replace(/\n/g, ' ')).join(' | ') + ' | ' + document.getElementById('banner').innerText.replace(/\n/g, ' '));
 // Pyyhkäisy synteettisillä aikaleimoilla: v = yksikköä/ms (ruutu 440 x 760), kesto 170 ms
-const swipe = v => p.evaluate(v => { const c = document.getElementById('view'), k = Math.min(innerWidth / 440, innerHeight / 760); c.setPointerCapture = () => {}; const x = innerWidth / 2, y = innerHeight * (innerWidth > innerHeight * 1.2 ? .78 : .88);
+const swipe = v => p.evaluate(v => { const c = document.getElementById('view'), k = Math.min(innerWidth / 440, innerHeight / 760); c.setPointerCapture = () => {}; const x = innerWidth / 2, y = innerHeight * (innerWidth > innerHeight * 1.2 ? .78 : .8);
   const f = (t, ts) => { const e = new PointerEvent(t, { pointerId: 1, clientX: x, clientY: y - v * ts * k, bubbles: true }); Object.defineProperty(e, 'timeStamp', { value: 1e3 + ts }); c.dispatchEvent(e); };
   f('pointerdown', 0); for (let i = 1; i <= 8; i++) f('pointermove', i * 20); f('pointerup', 170); }, v);
 const phase = f => p.waitForFunction(f => f.includes(document.body.dataset.phase), f, { timeout: 40000 });
@@ -22,13 +22,13 @@ if (process.argv[5]) { const [score, misses, v] = process.argv[5].split(',').map
   await swipe(v); await phase(['over']); await p.waitForTimeout(2500); await p.screenshot({ path: out + '-6.png' }); console.log(await p.innerText('#title'), '|', await p.innerText('#lead'), await p.evaluate(() => localStorage.getItem('cabintoss.v2')));
   await p.click('#go'); await phase(['aim']); console.log('uusi:', await txt());
 } else if (process.argv[6] === 'ele') {
-  const drag = (dx, dy) => p.evaluate(([dx, dy]) => { const c = document.getElementById('view'); c.setPointerCapture = () => {}; const x = innerWidth / 2, y = innerHeight * .85;
+  const drag = (dx, dy) => p.evaluate(([dx, dy]) => { const c = document.getElementById('view'); c.setPointerCapture = () => {}; const x = innerWidth / 2, y = innerHeight * .8;
     const f = (t, k) => { const e = new PointerEvent(t, { pointerId: 1, clientX: x + dx * k, clientY: y + dy * k, bubbles: true }); Object.defineProperty(e, 'timeStamp', { value: 1e3 + k * 170 }); c.dispatchEvent(e); };
     f('pointerdown', 0); for (let i = 1; i <= 10; i++) f('pointermove', i / 10); f('pointerup', 1); }, [dx, dy]);
   const st = () => p.evaluate(() => document.getElementById('turn').innerText + ' / ' + document.body.dataset.phase);
-  await drag(90, 8); await p.waitForTimeout(900); console.log('veto oikealle:', await st()); await p.screenshot({ path: out + '-5.png' });
-  await drag(-200, -20); await p.waitForTimeout(500); console.log('veto vasemmalle:', await st());
-  await p.click('#turn'); console.log('nappi:', await st()); await drag(100, 0);
+  await drag(90, 8); await p.waitForTimeout(900); console.log('kapulan veto oikealle, kulma ei muutu:', await st()); await p.screenshot({ path: out + '-5.png' });
+  await drag(-200, -20); await p.waitForTimeout(500); console.log('kapulan veto vasemmalle:', await st());
+  await p.click('#turn'); console.log('nappi:', await st());
   await drag(60, -270); await p.waitForTimeout(200); console.log('vino pyyhkäisy ylös:', await st());
   await phase(['count']); const nap = () => p.mouse.click(190, 350); await p.waitForTimeout(500); await p.screenshot({ path: out + '-6.png' });
   const t0 = Date.now(); await nap(); await phase(['aim']); await p.waitForTimeout(300); console.log('ohitus ms', Date.now() - t0 - 300, await st(), await txt()); await p.screenshot({ path: out + '-7.png' });
@@ -46,7 +46,7 @@ if (process.argv[5]) { const [score, misses, v] = process.argv[5].split(',').map
 } else if (process.argv[6] === 'taka') {
   // Sama heittoliike suoraan ja eripituisten alasvetojen jälkeen: putoamiskohdan ja lakikorkeuden pitää olla samat
   const back = +process.argv[7];
-  await p.evaluate(back => { const c = document.getElementById('view'), k = Math.min(innerWidth / 440, innerHeight / 760); c.setPointerCapture = () => {}; const x = innerWidth / 2, y = innerHeight * .84;
+  await p.evaluate(back => { const c = document.getElementById('view'), k = Math.min(innerWidth / 440, innerHeight / 760); c.setPointerCapture = () => {}; const x = innerWidth / 2, y = innerHeight * .8;
     const f = (t, dy, ts) => { const e = new PointerEvent(t, { pointerId: 1, clientX: x, clientY: y + dy * k, bubbles: true }); Object.defineProperty(e, 'timeStamp', { value: 1e3 + ts }); c.dispatchEvent(e); };
     f('pointerdown', 0, 0); let T = 0; if (back) { for (let i = 1; i <= 10; i++) f('pointermove', back * i / 10, T = i * 40); } else T = 50;
     const n = Math.ceil((back / 1.4 + 160) / 20), a = T; for (let i = 1; i <= n; i++) f('pointermove', back - 1.4 * 20 * i, a + i * 20); f('pointerup', -1.4 * 185, a + back / 1.4 + 185); window.top_ = 0; (function m() { top_ = Math.max(top_, sim.log.translation().y); requestAnimationFrame(m); })(); }, back);

@@ -1,14 +1,14 @@
 // Heittoele: mitä sormi tai hiiri tekee kapulaan tarttumisen jälkeen. Ei riipu selaimesta, joten test.js testaa saman koodin.
-// Heiton ratkaisee vain viimeinen yhtenäinen liike ylöspäin. Sitä ennen kapulaa voi heilutella, kääntää ja pitää paikallaan.
-const TURN = 24, CONE = 1.8;            // kääntö alkaa, kun sivuliikettä on TURN pikseliä ja CONE kertaa pystyliikkeen verran
+// Heiton ratkaisee vain viimeinen yhtenäinen liike ylöspäin. Sitä ennen kapulaa voi liikuttaa vapaasti ja pitää paikallaan.
+const CONE = 1.8;                       // heitossa on sivuliikettä enintään CONE kertaa nousun verran
 const UP = 18, LEN = 70;                // lyhin heitto: nousu ja koko pituus (ruutu on 440 x 760 yksikköä)
 
 export function gesture({ x, y, t }, unit = 1, mouse = false) {
   // Sormi viipyy hetken paikallaan jo tavallisen pyyhkäisyn alussa. LEAD lisää saman viiveen heittoon, jota ennen kapulaa on liikutettu.
-  const WIN = mouse ? 60 : 100, LEAD = mouse ? 0 : 50, LATE = mouse ? 25 : 60, PEAK = 90;
+  const WIN = mouse ? 60 : 100, LEAD = mouse ? 0 : 58, LATE = mouse ? 25 : 60, PEAK = 90;
   const first = { x, y, t };
-  let base = y, p = first, s = [first], h = [first], rot = 0, turning = false, swung = false, r = { x, y, rot };
-  let o = { ...first, rot }, low = o, top = y;       // o = liikkeen alku aloituskohdan tasolla tai yllä, low = todellinen alku
+  let base = y, p = first, s = [first], h = [first];
+  let o = first, low = o, top = y;       // o = liikkeen alku aloituskohdan tasolla tai yllä, low = todellinen alku
 
   const from = (a, e) => { const dx = (e.x - a.x) / unit, up = (a.y - e.y) / unit; return { a, dx, up, len: Math.hypot(dx, up), ok: up >= UP && up * CONE > Math.abs(dx) }; };
   const stroke = e => { const f = from(o, e), g = from(low, e); return f.ok && f.len >= LEN || !(g.ok && g.len >= LEN) ? f : g; };
@@ -25,23 +25,18 @@ export function gesture({ x, y, t }, unit = 1, mouse = false) {
     if (idle || n.y > top + 4 * unit) restart(n);
     else {
       top = Math.min(top, n.y);
-      if (n.y < base && p.y > base) { const k = (p.y - base) / (p.y - n.y); o = { x: p.x + (n.x - p.x) * k, y: base, t: p.t + (n.t - p.t) * k - LEAD, rot: low.rot }; }
-      else if (n.y >= base) o = { x: n.x, y: base, t: n.t - LEAD, rot: low.rot };
+      if (n.y < base && p.y > base) { const k = (p.y - base) / (p.y - n.y); o = { x: p.x + (n.x - p.x) * k, y: base, t: p.t + (n.t - p.t) * k - LEAD }; }
+      else if (n.y >= base) o = { x: n.x, y: base, t: n.t - LEAD };
     }
     p = n; if (h.at(-1).t < n.t || h.length === 1) h.push(n);
-    if (stroke(n).ok) { if (turning) { turning = false; rot = o.rot; } swung = true; }
-    else if (!mouse && !turning && Math.abs(n.x - r.x) > TURN && Math.abs(n.x - r.x) > CONE * Math.abs(n.y - r.y)) turning = true;
-    if (turning) { const d = n.x - r.x; rot = r.rot + Math.sign(d) * Math.max(0, Math.abs(d) - TURN); }      // takaisin alkukohtaan vienti palauttaa kulman
-    return { rot, turning, lift: Math.min(0, n.y - base) };
   }
-  const rest = n => { if (n.y - base > 40 * unit) { base = n.y; r = { x: n.x, y: n.y, rot }; } };       // lepo selvästi alempana: uusi aloituskohta
+  const rest = n => { if (n.y - base > 40 * unit) base = n.y; };       // lepo selvästi alempana: uusi aloituskohta
   function restart(n) {
     h = [{ x: n.x, y: n.y, t: n.t }];
-    low = { x: n.x, y: n.y, t: n.t - LEAD, rot }; top = n.y; o = { ...low, y: Math.min(n.y, base) };
-    if (swung) { swung = false; r = { x: n.x, y: n.y, rot }; }
+    low = { x: n.x, y: n.y, t: n.t - LEAD }; top = n.y; o = { ...low, y: Math.min(n.y, base) };
   }
-  // Hiirellä kapula liikkuu vapaasti myös sivulle eikä käänny, ja nopeus mitataan heilautuksen nopeimmasta PEAK
-  // millisekunnista: hidas alku ei vähennä voimaa, eikä alempaa aloitettu heilautus lisää sitä.
+  // Hiirellä nopeus mitataan heilautuksen nopeimmasta PEAK millisekunnista:
+  // hidas alku ei vähennä voimaa, eikä alempaa aloitettu heilautus lisää sitä.
   function peak() {
     const a = h[0], b = h.at(-1), W = Math.min(PEAK, b.t - a.t); if (W < 16) return Math.hypot(b.x - a.x, b.y - a.y) / unit / 16;
     let best = 0, i = 0;
@@ -53,11 +48,18 @@ export function gesture({ x, y, t }, unit = 1, mouse = false) {
     }
     return best;
   }
+  // Sormella nopeus on koko pyyhkäisyn keskinopeus. Selvästi alempaa aloitetussa heilautuksessa vauhti on lähtökohdalla jo valmiina,
+  // joten se mitataan liikkeen todellisesta alusta: takaheilautus ei lisää voimaa.
+  function average(f, e) {
+    const back = Math.max(0, (low.y - y) / unit), k = Math.min(1, Math.max(0, (back - 4) / 12));
+    const v = (a, extra) => Math.hypot(e.x - a.x, e.y - a.y) / unit / Math.max(e.t - a.t + extra, 16);      // pidempi matka ehtii kiihtyä enemmän: extra tasaa sen
+    return v(f.a, 0) + (Math.min(v(f.a, 0), v(low, back * .22)) - v(f.a, 0)) * k;
+  }
   // Irrotus: heitto { v yksikköä/ms, len yksikköä, dx, up } tai null. Hetken myöhästynyt irrotus lasketaan viimeisestä liikkeestä.
   function end(e) {
     const wait = far(e) > 4 ? 0 : e.t - p.t, last = wait > LATE ? p : (move(e), p);
     const f = stroke(last), held = wait > 250;
-    return { toss: !held && f.ok && f.len >= LEN ? { v: mouse ? peak() : f.len / Math.max(last.t - f.a.t, 16), len: f.len, dx: f.dx, up: f.up } : null, held: held && f.ok, rot, turning, short: !turning && f.up > 8 };
+    return { toss: !held && f.ok && f.len >= LEN ? { v: mouse ? peak() : average(f, last), len: f.len, dx: f.dx, up: f.up } : null, held: held && f.ok, short: f.up > 8 };
   }
   return { move, end };
 }

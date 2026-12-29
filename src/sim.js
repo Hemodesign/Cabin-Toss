@@ -71,7 +71,7 @@ export function createSim() {
     return b;
   };
   const pins = startLayout().map(p => ({ n: p.n, body: make(0.2, PIN_H) }));
-  const log = make(0.5, LOG_H);
+  const log = make(0.7, LOG_H);
   log.setEnabled(false);
   const all = [log, ...pins.map(p => p.body)];
 
