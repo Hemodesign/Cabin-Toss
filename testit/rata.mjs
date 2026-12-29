@@ -1,0 +1,22 @@
+// Kapulan rata ja kameran liike irrotuksen ympärillä tasaisella 60 ruudun kellolla. Käyttö: node testit/rata.mjs kosketus|hiiri [juuri] pituus,ms ...
+import http from 'http'; import fs from 'fs'; import path from 'path'; import { createRequire } from 'module';
+const { chromium } = createRequire('/')('playwright'), [, , laite, ...rest] = process.argv, touch = laite !== 'hiiri', root = rest[0]?.includes(',') || !rest[0] ? path.join(import.meta.dirname, '..') : rest.shift();
+const pairs = (rest.length ? rest : ['220,300', '280,400', '220,120']).map(s => s.split(',').map(Number));
+const mime = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', png: 'image/png', jpg: 'image/jpeg', woff2: 'font/woff2' };
+const srv = http.createServer((q, r) => { const u = q.url.split('?')[0], f = path.join(root, u === '/' ? 'index.html' : u); fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': mime[f.split('.').pop()] || 'application/octet-stream' });
+  r.end(u === '/src/game.js' ? d + '\nwindow.tila = () => { const v = log.position.clone().project(camera), q = camera.quaternion; return { phase, x: log.position.x, y: log.position.y, z: log.position.z, sx: (v.x + 1) / 2 * innerWidth, sy: (1 - v.y) / 2 * innerHeight, ey: eye.y, ez: eye.z, pitch: Math.atan2(look.y - eye.y, Math.hypot(look.x - eye.x, look.z - eye.z)) * 57.3, fov, land: !!sim.land }; }; { const r0 = view.render; view.render = t => window.piirra ? r0(t) : camera.updateMatrixWorld(); }' : d); }); }).listen(0);
+const b = await chromium.launch(), p = await b.newPage({ viewport: touch ? { width: 390, height: 780 } : { width: 1100, height: 640 }, hasTouch: touch, serviceWorkers: 'block' }), bad = []; p.on('pageerror', e => bad.push(e.message));
+await p.addInitScript(() => { const q = []; let now = 1000; window.requestAnimationFrame = f => q.push(f); window.aja = n => { for (let i = 0; i < n; i++) { now += 1000 / 60; q.splice(0).forEach(f => f(now)); } }; window.kello = setInterval(() => aja(1), 30); });
+await p.goto(`http://localhost:${srv.address().port}/`); await p.waitForSelector('#go:enabled', { timeout: 40000 }); await p.click('#go'); await p.evaluate(() => { clearInterval(kello); aja(200); });
+for (const [L, T] of pairs) {
+  const r = await p.evaluate(([L, T, touch]) => { const c = document.getElementById('view'); c.setPointerCapture = () => {}; const s = tila(), x = s.sx, y = s.sy, out = [];
+    const f = (t, dy, ts) => { const e = new PointerEvent(t, { pointerId: 1, pointerType: touch ? 'touch' : 'mouse', clientX: x, clientY: y - dy, bubbles: true }); Object.defineProperty(e, 'timeStamp', { value: 1e5 + ts }); c.dispatchEvent(e); };
+    f('pointerdown', 0, 0); const at = q => { const u = Math.min(1, q / T); return L * u * u * (3 - 2 * u); }; let q = 0; for (; q < T; ) { q += 1000 / 60; f('pointermove', at(q), 300 + q); aja(1); out.push(tila()); } f('pointerup', L, 300 + q + 20); const rel = out.length - 1;
+    for (let i = 0; i < 400; i++) { aja(1); const k = tila(); out.push(k); if (k.phase !== 'fly' || k.land) break; } const res = { rel, out }; let n = 0; while (tila().phase !== 'aim' && n++ < 900) aja(2); aja(150); return res; }, [L, T, touch]);
+  const { rel, out } = r, a = out[rel], F = out.slice(rel), top = Math.max(...F.map(k => k.y)), e = out.at(-1), nx = F[3] ?? e, v1 = F[Math.min(5, F.length - 1)];
+  const dp = i => Math.abs(out[i].pitch - out[i - 1].pitch) + Math.abs(out[i].fov - out[i - 1].fov), sj = F.slice(1).map((k, i) => k.sy - F[i].sy);
+  console.log(`${L} px ${T} ms: irtoaa y ${a.y.toFixed(2)} z ${a.z.toFixed(2)} | nousu ${(top - a.y).toFixed(3)} m | osuu z ${e.z.toFixed(2)} | alkukulma ${(Math.atan2(v1.y - a.y, a.z - v1.z) * 57.3).toFixed(0)}° loppukulma ${(Math.atan2(e.y - out.at(-4).y, out.at(-4).z - e.z) * 57.3).toFixed(0)}° | lento ${((F.length - 1) / 60).toFixed(2)} s`);
+  const jerk = Math.max(...F.slice(1, 4).map((k, i) => Math.abs(k.ez - F[i].ez))); if (jerk > .02 || v1.y < a.y) { console.log('VIRHE: kamera nykäisee tai kapula lähtee alaspäin'); process.exitCode = 1; }
+  console.log('   ruudulla y:', F.filter((_, i) => i % 3 === 0).map(k => k.sy.toFixed(0)).join(' ')); console.log('   kamera z  :', F.slice(0, 9).map(k => k.ez.toFixed(2)).join(' '), '| kallistus', F.slice(0, 9).map(k => k.pitch.toFixed(1)).join(' '), '| fov', F.slice(0, 4).map(k => k.fov.toFixed(1)).join(' '));
+}
+console.log('virheet', bad); await b.close(); srv.close();

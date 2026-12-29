@@ -72,8 +72,10 @@ for (const mouse of [false, true]) {
 }
 // Heitot sormella ja hiirellä: nopea ja lyhyt liike on matala ja osuu, nopea ja pitkä lentää kauas, rauhallinen ja pitkä on korkea ja lyhyt
 for (const mouse of [false, true]) { const go = (v, len) => { let top = 0, hits = 0, a; for (let i = 0; i < 6; i++) { const start = { x: 0, y: .57 + len * .00115, z: -1.4 }, s = createSim(); a = aim({ v: v * (1 + (i - 2.5) * .01), len }, mouse, start); s.launch({ start, yaw: (i - 2.5) * .01, dist: Math.max(a.dist, 1.7), el: a.el }); const y0 = start.y; while (!s.step()) top = Math.max(top, s.log.translation().y - y0); hits += s.result().fallen.length > 0; } console.log(mouse ? 'hiiri  ' : 'puhelin', 'v', v, 'pituus', len, '->', a.dist.toFixed(2), 'm, nousu', top.toFixed(2), 'm, osumia', hits + '/6'); return { dist: a.dist, top, hits }; };
-  for (const v of mouse ? [3.4, 4.5, 6] : [2.6, 3, 3.4]) for (const len of [150, 220]) { const r = go(v, len); assert(r.top < .03 && r.hits >= 4, 'matala ja nopea'); }
-  assert(go(mouse ? 6 : 3.2, 480).dist > 5, 'pitkä'); const h = go(mouse ? 1.2 : 1.4, 520); assert(h.top > .1 && h.dist < 3.2, 'korkea ja lyhyt'); assert(go(1.8, 300).hits >= 5, 'tavallinen'); }
+  for (const v of mouse ? [4.5, 5.5, 7] : [3.2, 3.6, 4.2]) for (const len of [150, 220]) { const r = go(v, len); assert(r.top < .03 && r.hits >= 4, 'matala ja nopea'); }
+  // Perusheitto nousee ensin selvään kaareen ja putoaa sitten eturiviin
+  for (const v of mouse ? [.8, 1.6, 2.4, 3.2] : [.8, 1.5, 2, 2.4]) for (const len of [150, 220, 300]) { const r = go(v, len); assert(r.top > .05 && r.hits >= 5 && r.dist > 3.45 && r.dist < 3.7, 'perusheiton kaari'); }
+  assert(go(mouse ? 6 : 3.6, 480).dist > 5, 'pitkä'); const h = go(mouse ? 1.2 : 1.4, 520); assert(h.top > .1 && h.dist < 3.2, 'korkea ja lyhyt'); assert(go(1.8, 300).hits >= 5, 'tavallinen'); }
 // Monta heittoa peräkkäin
 { const s = createSim(); let g = newGame(), n = 0;
   while (!g.over && n++ < 60) { const L = s.layout(), need = 50 - g.score, t = L.find(p => p.n === need) || L[n % 12];

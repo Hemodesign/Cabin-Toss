@@ -23,6 +23,8 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } c
 // --- Alustus ---
 await Promise.all([ready(), Promise.race([document.fonts?.load('700 80px "Zilla Slab"').catch(() => {}), new Promise(r => setTimeout(r, 2500))])]);
 const view = await buildScene($('view'), store.scene), { scene, camera } = view;
+// Harjoitusheitto latauksen aikana: selain kääntää fysiikan koodin valmiiksi, eikä ensimmäinen oikea heitto nykäise
+{ const s = createSim(); s.launch({ start: { x: 0, y: .8, z: -1.3 }, yaw: 0, dist: 3.5, el: .25 }); for (let i = 0; i < 260 && !s.step(); i++); s.free(); }
 const sim = createSim();
 const meshes = new Map(sim.pins.map(p => { const m = makePin(p.n); scene.add(m); return [p.n, m]; }));
 const log = makeLog(); scene.add(log); setWood([...meshes.values()], log, store.wood);
@@ -31,7 +33,7 @@ const log = makeLog(); scene.add(log); setWood([...meshes.values()], log, store.
 let match = newMatch(store.names, store.elim), who = 0, game = match.players[0].game, phase = 'title';    // title | aim | fly | count | lift | over
 let yaw = 0, focus = 3.6, pull = 0, power = 0, charge = null;
 let clock = 0, lift = null, outcome = null, saidLast = false;
-const eye = new T.Vector3(0, 1.15, 0), look = new T.Vector3(1.8, .9, -8); let fov = 50, snap = true;
+const eye = new T.Vector3(0, 1.15, 0), look = new T.Vector3(1.8, .9, -8); let fov = 50, snap = true, shot = '', shotT = 0;
 
 if (store.saved) { try { const { match: m, layout } = store.saved; sim.place(layout); game = m.players[m.cur].game; who = m.cur; match = m; } catch { sim.place(startLayout()); store.saved = null; } }
 const multi = () => match.players.length > 1;
@@ -178,8 +180,8 @@ const aimFov = () => near() * clamp(2 * Math.atan(1.2 / (focus + .3)) * 180 / Ma
 // Heitto lähtee siitä, missä kapula on kädessä, ja siinä asennossa, johon se on käännetty.
 const face = (q = new T.Quaternion()) => q.setFromAxisAngle(YAX, -yaw);
 function toss(plan, side) {
-  const p = log.position, s = { x: p.x, y: clamp(p.y, .3, 1.5), z: p.z }, { dist, el } = plan(s); yaw = clamp(yaw + side, -1.3, 1.3);
-  sim.launch({ start: s, yaw, dist: clamp(dist, Math.hypot(s.x, s.z) + .3, 12), el, rot: face().multiply(pose) });
+  const p = log.position, s = { x: p.x, y: clamp(p.y, .3, 1.5), z: p.z }, { dist, el } = plan(s), rot = face().multiply(pose); yaw = clamp(yaw + side, -1.3, 1.3);
+  sim.launch({ start: s, yaw, dist: clamp(dist, Math.hypot(s.x, s.z) + .3, 12), el, rot });
   phase = 'fly'; clock = 0; saidLast = false; pull = hand.x = hand.y = 0; power = 0; hud();
 }
 
@@ -346,7 +348,9 @@ function frame(ms) {
     const back = Math.max(.2, focus - 1.9);
     wantEye.set(Math.sin(yaw) * back, 1.15, -Math.cos(yaw) * back); wantLook.set(Math.sin(yaw) * (focus + .1), .02 + (phase === 'fly' && !sim.land ? clamp((log.position.y - .85) * 1.6, 0, .9) : 0), -Math.cos(yaw) * (focus + .1)); wf = 50 * near();
   }
-  const rate = snap ? 1 : 1 - Math.exp(-dt * (phase === 'aim' ? 9 : 2.6)); snap = false;
+  // Kamera lähtee uuteen paikkaan pehmeästi, ettei kuva nykäise irrotuksessa
+  const mode = phase === 'aim' ? 'aim' : 'far'; if (mode !== shot) { shot = mode; shotT = 0; } shotT += dt;
+  const soft = clamp(shotT / .5, 0, 1), rate = snap ? 1 : 1 - Math.exp(-dt * (phase === 'aim' ? 9 : 3) * soft * soft * (3 - 2 * soft)); snap = false;
   eye.lerp(wantEye, rate); look.lerp(wantLook, rate); fov += (wf - fov) * rate;
   camera.position.copy(eye); camera.lookAt(look); camera.fov = fov; camera.updateProjectionMatrix();
   view.lightAt(Math.sin(yaw) * focus, -Math.cos(yaw) * focus);
