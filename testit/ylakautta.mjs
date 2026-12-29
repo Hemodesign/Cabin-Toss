@@ -8,17 +8,17 @@ const b = await chromium.launch(), p = await b.newPage({ viewport: touch ? { wid
 await p.addInitScript(() => { const q = []; let now = 1000; window.requestAnimationFrame = f => q.push(f); window.aja = n => { for (let i = 0; i < n; i++) { now += 1000 / 60; q.splice(0).forEach(f => f(now)); } }; window.kello = setInterval(() => aja(1), 30); });
 await p.goto(`http://localhost:${srv.address().port}/`); await p.waitForSelector('#go:enabled', { timeout: 40000 }); await p.click('#go'); await p.evaluate(() => { clearInterval(kello); aja(200); });
 await p.evaluate(k => { window.ota = () => { if (!k) return 'x,'; piirra = true; view.render(0); piirra = false; return document.getElementById('view').toDataURL('image/jpeg', .8); }; }, !!kuva);
-// nosto (px), pyyhkäisy alas (px), sen kesto (ms), odotetaanko heittoa
-for (const [U, D, T, want] of [[260, 260, 180, true], [260, 300, 300, true], [260, 260, 1200, false], [40, 200, 150, false]]) {
-  const r = await p.evaluate(async ([U, D, T, touch]) => { const c = document.getElementById('view'); c.setPointerCapture = () => {}; const s = tila(), x = s.sx, y = s.sy, out = []; let t = 0;
-    const f = (type, dy) => { const e = new PointerEvent(type, { pointerId: 1, pointerType: touch ? 'touch' : 'mouse', clientX: x, clientY: y + dy, bubbles: true }); Object.defineProperty(e, 'timeStamp', { value: 1e5 + t }); c.dispatchEvent(e); };
-    const step = dy => { t += 1000 / 60; if (dy !== null) f('pointermove', dy); aja(1); out.push(tila()); };
-    f('pointerdown', 0); for (let i = 1; i <= 30; i++) step(-U * i / 30); for (let i = 0; i < 20; i++) step(null); const up = tila(); await new Promise(r => setTimeout(r, 260)); aja(1); const hint = document.getElementById('hint').textContent; window.kuvat = [ota()];
-    const n = Math.ceil(T / (1000 / 60)); for (let i = 1; i <= n; i++) { const u = i / n; step(-U + D * u * u * (3 - 2 * u)); } const rel = out.length; f('pointerup', -U + D); return { up, hint, rel, last: tila(), s }; }, [U, D, T, touch]);
+// nosto (px), pyyhkäisy alas (px), sen kesto (ms), odotetaanko heittoa, noston sivusiirto (px), iskun sivusiirto (px)
+for (const [U, D, T, want, X = 0, E = 0] of [[260, 260, 180, true], [260, 300, 300, true], [260, 340, 70, true], [260, 260, 160, true, 90, -90], [260, 260, 160, true, -90, 0], [260, 260, 1200, false], [40, 200, 150, false]]) {
+  const r = await p.evaluate(async ([U, D, T, touch, X, E]) => { const c = document.getElementById('view'); c.setPointerCapture = () => {}; const s = tila(), x = s.sx, y = s.sy, out = []; let t = 0;
+    const f = (type, dy, dx = 0) => { const e = new PointerEvent(type, { pointerId: 1, pointerType: touch ? 'touch' : 'mouse', clientX: x + dx, clientY: y + dy, bubbles: true }); Object.defineProperty(e, 'timeStamp', { value: 1e5 + t }); c.dispatchEvent(e); };
+    const step = (dy, dx) => { t += 1000 / 60; if (dy !== null) f('pointermove', dy, dx); aja(1); out.push(tila()); };
+    f('pointerdown', 0); for (let i = 1; i <= 30; i++) step(-U * i / 30, X * i / 30); for (let i = 0; i < 20; i++) step(null); const up = tila(); await new Promise(r => setTimeout(r, 260)); aja(1); const hint = document.getElementById('hint').textContent; window.kuvat = [ota()];
+    const n = Math.ceil(T / (1000 / 60)); for (let i = 1; i <= n; i++) { const u = i / n; step(-U + D * u * u * (3 - 2 * u), X + E * u * u * (3 - 2 * u)); } const rel = out.length; f('pointerup', -U + D, X + E); return { up, hint, rel, last: tila(), s }; }, [U, D, T, touch, X, E]);
   const g = await p.evaluate(() => { const out = []; let top = -9; for (let i = 0; i < 400; i++) { aja(1); const k = tila(); if (k.phase !== 'fly') break; out.push(k); if ([2, 9, 17, 24].includes(i)) kuvat.push(ota()); if (k.land) break; } return out; });
   if (kuva) (await p.evaluate(() => kuvat)).forEach((u, i) => fs.writeFileSync(`${kuva}-${T}-${i}.jpg`, Buffer.from(u.split(',')[1], 'base64')));
-  const flew = g.length > 0, a = r.last; console.log(`nosto ${U} alas ${D} px ${T} ms: ${flew ? 'heitto' : 'ei heittoa'} | ylhäällä y ${r.up.y.toFixed(2)} "${r.hint}" | irtoaa y ${a.y.toFixed(2)} ruudulla ${a.sy.toFixed(0)} (alku ${r.s.sy.toFixed(0)}, ylhäällä ${r.up.sy.toFixed(0)})` + (flew ? ` | osuu z ${g.at(-1).z.toFixed(2)} | nousu ${(Math.max(...g.map(k => k.y)) - a.y).toFixed(2)} | lento ${(g.length / 60).toFixed(2)} s` : ''));
-  if (flew !== want) { console.log('VIRHE'); process.exitCode = 1; }
+  const flew = g.length > 0, a = r.last; console.log(`nosto ${U} sivulle ${X} alas ${D} sivulle ${E} px ${T} ms: ${flew ? 'heitto' : 'ei heittoa'} | ylhäällä y ${r.up.y.toFixed(2)} "${r.hint}" | irtoaa y ${a.y.toFixed(2)} ruudulla ${a.sy.toFixed(0)} (alku ${r.s.sy.toFixed(0)}, ylhäällä ${r.up.sy.toFixed(0)})` + (flew ? ` | osuu x ${g.at(-1).x.toFixed(2)} z ${g.at(-1).z.toFixed(2)} | nousu ${(Math.max(...g.map(k => k.y)) - a.y).toFixed(2)} | lento ${(g.length / 60).toFixed(2)} s` : ''));
+  if (flew !== want || flew && (Math.abs(g.at(-1).x) > .15 || g.at(-1).z < -4)) { console.log('VIRHE'); process.exitCode = 1; }
   const res = await p.evaluate(() => { let n = 0; while (tila().phase !== 'aim' && tila().phase !== 'over' && n++ < 1500) aja(1); aja(120); return [tila().phase, document.getElementById('score').textContent]; }); console.log('   pisteet', res[1], res[0]);
 }
 console.log('virheet', bad); await b.close(); srv.close();

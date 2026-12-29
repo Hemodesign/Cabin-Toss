@@ -2,7 +2,7 @@
 import * as T from 'three';
 import { ready, createSim, newMatch, playTurn, ranking, startLayout, PIN_H, LOG_H, R } from './sim.js';
 import { gesture } from './ele.js';
-import { aim, over, arc, MOUSE } from './heitto.js';
+import { aim, over, overSide, arc, MOUSE } from './heitto.js';
 import { buildScene, makePin, makeLog, setWood, asset, VIEWS, WOODS } from './scene.js';
 
 const $ = id => document.getElementById(id);
@@ -221,10 +221,15 @@ cv.addEventListener('pointerdown', e => {
   cv.setPointerCapture(e.pointerId);
   const at0 = grip(e.clientX, e.clientY);
   g = { id: e.pointerId, x: e.clientX, y: e.clientY, yaw, kind: at0.kind, at: at0, pose: pose.clone(), kept: pose.clone(), from: onBall(at0, e.clientX, e.clientY), still: performance.now(), dy: 0, lag: 0, over: false, raised: false };
-  if (g.kind) g.ele = gesture(at(e), (g.mouse = e.pointerType === 'mouse') ? MOUSE : Math.min(innerWidth / 440, innerHeight / 760), g.mouse);
+  if (g.kind) { g.mouse = e.pointerType === 'mouse'; g.unit = g.mouse ? MOUSE : Math.min(innerWidth / 440, innerHeight / 760); g.ele = gesture(at(e), g.unit, g.mouse); }
 });
 const at = e => ({ x: e.clientX, y: e.clientY, t: e.timeStamp });
 const cursor = e => { if (e.pointerType === 'mouse') cv.style.cursor = g ? 'grabbing' : phase !== 'aim' ? '' : { hold: 'grab', spin: 'crosshair' }[grip(e.clientX, e.clientY).kind] ?? 'move'; };
+// Kulma ruudulla pystysuorasta: paikasta, josta kapulan isku alkoi (dx pikseliä sitten), kohtaan, jossa kasa on pelin alussa
+const px = v => { v.project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; };
+function toPile(dx) {
+  const a = px(log.position.clone()), b = px(new T.Vector3(Math.sin(yaw) * 3.55, PIN_H / 2, -Math.cos(yaw) * 3.55)); return Math.atan2(b.x - a.x + dx, Math.max(b.y - a.y, 40));
+}
 // Pyöritys muuttuu heitoksi, kun liike on nopea ja nouseva. Kapula palaa silloin asentoon, jossa se oli ennen heittoliikettä.
 const FLING = f => f && f.len >= 90 && f.v >= .9;
 cv.addEventListener('pointermove', e => {
@@ -253,7 +258,7 @@ const drop = e => {
   if (f && q.kind === 'hold') {
     // Pyyhkäisyn vinous kääntää heittoa
     if (e.type === 'pointerup' && f.toss) return toss(aim(f.toss, q.mouse), clamp(Math.atan2(f.toss.dx, Math.max(f.toss.up, 1)) * .3, -.25, .25));
-    if (e.type === 'pointerup' && f.over) return toss(over(f.over, q.mouse), clamp(Math.atan2(f.over.dx, f.over.up) * .3, -.25, .25), 9);
+    if (e.type === 'pointerup' && f.over) return toss(over(f.over, q.mouse), overSide(f.over, toPile(f.over.dx * q.unit)), 9);
     if (f.held) $('hint').textContent = 'Päästä irti kesken heilautuksen'; else if (f.short) $('hint').textContent = 'Pyyhkäise pidemmälle ylöspäin';
   } else if (f && !tap) settle();
   else if (e.type === 'pointerup' && tap) {

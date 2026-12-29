@@ -153,7 +153,7 @@ export function createSim() {
       const u = axis(log), spin = -h * 4 * (u.x * Math.cos(yaw) + u.z * Math.sin(yaw));
       log.setAngvel({ x: u.x * spin, y: u.y * spin, z: u.z * spin }, true);
       // Yläkautta heitetty kapula pyörii koko matkan eteenpäin, pitkittäin tai pystyssä siis päittäin ympäri
-      if (tumble) log.setAngvel({ x: -Math.cos(yaw) * tumble, y: 0, z: -Math.sin(yaw) * tumble }, true);
+      if (tumble) log.setAngvel({ x: tz / d * tumble, y: 0, z: -tx / d * tumble }, true);
       flying = true; landed = false; land = null; time = quiet = 0; hitAt.clear();
     },
 
