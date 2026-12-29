@@ -21,19 +21,19 @@ const calmed = (v, len, from, k) => v * Math.min(1, from / len) ** k;
 export const lower = (el, y) => Math.max(.05, el - .35 * Math.max(0, y - .57));
 
 // toss: eleen { v, len }, start: kapulan paikka irrotettaessa. Palauttaa { dist, el }: putoamiskohdan matka viivalta ja lähtökulma.
+// Nopeus madaltaa kaarta. Nopea ja lyhyt liike on suora, kova heitto: lähtökulma on lähes vaakasuora, joten kapula tulee keiloille
+// matalana eikä lennä yli. Nopea ja pitkä lentää kauas. from: pituus, jota pidempi liike vaimenee, fast ja flat: nopeusrajat, short: pituusrajat, hard: suoran heiton lähtönopeus (m/s).
+const TOUCH = { reach: REACH, from: 350, size: 1, fast: [2, 3.2], flat: [1.9, 2.7], short: [280, 440], hard: 5.4 };
+const CURSOR = { reach: REACH_MOUSE, from: 290, size: MOUSE, fast: [3.2, 5], flat: [2.6, 3.4], short: [260, 400], hard: 5.75 };
 export function aim({ v, len }, mouse, start) {
-  if (mouse) {
-    // Pitkä hiiriheitto kaartaa aina korkealta, ettei kapula iskeydy keiloihin matalana ja luonnottoman lujaa
-    const dist = reach(calmed(v, len, 290, .7), REACH_MOUSE);
-    return { dist, el: lower(Math.max(arc(len * MOUSE), .2 + .12 * (dist - 3.6)), start.y) };
-  }
-  // Sormella nopeus madaltaa kaarta. Nopea ja lyhyt pyyhkäisy on suora, kova heitto: sama lähtönopeus, mutta kulma lähes vaakasuora,
-  // joten kapula tulee keiloille matalana eikä lennä yli. Nopea ja pitkä pyyhkäisy lentää kauas.
-  const fast = ramp(v, 2, 3.2), flat = ramp(v, 1.9, 2.7) * (1 - ramp(len, 280, 440));
-  const dist = reach(calmed(v, len, 350, .7 * (1 - fast)), REACH), el = lower(arc(len, 1 - fast) - .12 * fast, start.y);
+  const P = mouse ? CURSOR : TOUCH, fast = ramp(v, ...P.fast), flat = ramp(v, ...P.flat) * (1 - ramp(len, ...P.short));
+  const dist = reach(calmed(v, len, P.from, .7 * (1 - fast)), P.reach);
+  // Pitkälle lentävä hiiriheitto kaartaa vähintään hieman, ettei lähtönopeus kasva luonnottomaksi
+  const rise = mouse ? (.2 + .12 * (dist - 3.6)) * (1 - .4 * fast) : 0;
+  const el = lower(Math.max(arc(len * P.size, 1 - fast) - .12 * fast, rise), start.y);
   if (!flat) return { dist, el };
   const h = Math.hypot(start.x, start.z), d = Math.max(.3, dist - h), drop = start.y - R, g = 9.81;
-  const u0 = Math.sqrt(g * d * d / (2 * Math.cos(el) ** 2 * (d * Math.tan(el) + drop))), hard = 5.4 + Math.max(0, u0 - 5.4) * .24;
+  const u0 = Math.sqrt(g * d * d / (2 * Math.cos(el) ** 2 * (d * Math.tan(el) + drop))), hard = P.hard + Math.max(0, u0 - P.hard) * .24;
   const u2 = mix(u0, hard, flat) ** 2, low = mix(el, -.06, flat);      // lähtönopeuden neliö: suora heitto jää noin 7 metriin sekunnissa
   const c = Math.cos(low), t = Math.sin(low);
   return { dist: h + c / g * (u2 * t + Math.sqrt(u2 * u2 * t * t + 2 * g * u2 * drop)), el: low };
