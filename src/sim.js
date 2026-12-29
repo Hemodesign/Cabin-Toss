@@ -138,8 +138,8 @@ export function createSim() {
     layout: () => pins.map(p => { const t = p.body.translation(); return { n: p.n, x: t.x, z: t.z }; }),
 
     // start: kapulan lähtöpiste, yaw: suunta (0 = -z, + oikealle), dist: matka viivalta putoamiskohtaan, el: lähtökulma (rad),
-    // turn: kapulan kulma ylhäältä katsottuna (0 = poikittain, ±PI/2 = pitkittäin)
-    launch({ start, yaw, dist, turn = 0, el = 0.2 }) {
+    // turn: kapulan kulma ylhäältä katsottuna (0 = poikittain, ±PI/2 = pitkittäin), tai rot: mikä tahansa asento kvaterniona
+    launch({ start, yaw, dist, turn = 0, el = 0.2, rot }) {
       const tx = Math.sin(yaw) * dist - start.x, tz = -Math.cos(yaw) * dist - start.z;
       const d = Math.max(0.3, Math.hypot(tx, tz));
       const v = Math.sqrt(9.81 * d * d / (2 * Math.cos(el) ** 2 * (d * Math.tan(el) + start.y - R)));
@@ -147,10 +147,11 @@ export function createSim() {
       log.setEnabled(true);
       log.setTranslation(start, true);
       // Kierto pystyakselin ympäri kertaa kaato kyljelleen
-      log.setRotation({ x: -s * k, y: -s * k, z: c * k, w: c * k }, true);
+      log.setRotation(rot ? { x: rot.x, y: rot.y, z: rot.z, w: rot.w } : { x: -s * k, y: -s * k, z: c * k, w: c * k }, true);
       log.setLinvel({ x: tx / d * h, y: v * Math.sin(el), z: tz / d * h }, true);
-      const spin = -h * 4 * Math.cos(turn);     // kapula pyörii eteenpäin sitä enemmän, mitä poikittaisempi se on
-      log.setAngvel({ x: Math.cos(a) * spin, y: 0, z: Math.sin(a) * spin }, true);
+      // Kapula pyörii eteenpäin oman akselinsa ympäri sitä enemmän, mitä poikittaisempi se on. Asento säilyy lennossa.
+      const u = axis(log), spin = -h * 4 * (u.x * Math.cos(yaw) + u.z * Math.sin(yaw));
+      log.setAngvel({ x: u.x * spin, y: u.y * spin, z: u.z * spin }, true);
       flying = true; landed = false; land = null; time = quiet = 0; hitAt.clear();
     },
 

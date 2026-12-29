@@ -11,16 +11,18 @@ const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const MAX_D = 10;                       // näppäimistöheiton yläraja (m)
 // Heiton pituus tulee pyyhkäisyn nopeudesta: v = koko pyyhkäisyn keskinopeus
 // yksikköinä millisekunnissa, kun ruutu on 440 x 760 yksikköä: 1 jää puolitiehen, 1,5 yltää eturiviin, 2 keskelle.
-const REACH = [[0, 1.3], [1, 2.3], [1.5, 3.47], [2, 3.58], [2.3, 3.65], [2.75, 4.7], [3.5, 7], [5, 10]];
+const REACH = [[0, 1.3], [1, 2.3], [1.5, 3.52], [2, 3.58], [2.3, 3.63], [2.75, 4.7], [3.5, 7], [5, 10]];
 // Käsi heilauttaa hiirtä nopeammin kuin sormea, ja nopeus vaihtelee enemmän: tavallinen heilautus osuu keilojen tasalle ja kova yltää 7 metriin
-const REACH_MOUSE = [[0, 1.3], [.6, 2.3], [1.1, 3.35], [1.4, 3.55], [2.6, 3.65], [3.4, 3.95], [4.5, 4.8], [6, 5.8], [8, 7]];
+const REACH_MOUSE = [[0, 1.3], [.6, 2.3], [1.1, 3.35], [1.4, 3.53], [2.6, 3.62], [3.4, 3.95], [4.5, 4.8], [6, 5.8], [8, 7]];
 const MOUSE = 1.15;                     // hiirieleen yksikkö pikseleinä: käden liike on sama ikkunan koosta riippumatta
 const reach = (v, R = REACH) => {
   const i = R.findIndex(p => p[0] >= v); if (i < 0) return R.at(-1)[1]; if (i === 0) return 1.3;
   const [a, b] = [R[i - 1], R[i]]; return a[1] + (b[1] - a[1]) * (v - a[0]) / (b[0] - a[0]);
 };
 // Pyyhkäisyn pituus -> lähtökulma (rad): lyhyt lentää matalana, pitkä kaartaa korkealta
-const arc = len => 0.2 + 0.45 * clamp(len / 650, 0, 1) ** 1.35;
+const arc = len => { const k = clamp((len - 320) / 240, 0, 1); return .2 + .45 * clamp(len / 650, 0, 1) ** 1.35 + .5 * k * k * (3 - 2 * k); };
+// Pitkä pyyhkäisy on väistämättä nopeampi. Osa nopeudesta menee korkeuteen, jotta korkean heiton saa myös lyhyeksi.
+const calmed = (v, len, from) => v * Math.min(1, from / len) ** .7;
 // Pitkä hiiriheitto kaartaa aina korkealta, ettei kapula iskeydy keiloihin matalana ja luonnottoman lujaa
 const arcMouse = (len, dist) => Math.max(arc(len), .2 + .12 * (dist - 3.6));
 const SLOWMO = 0.75;                    // kapulan lento ennen maakosketusta, osuus todellisesta nopeudesta
@@ -42,7 +44,7 @@ const log = makeLog(); scene.add(log); setWood([...meshes.values()], log, store.
 
 // match = koko ottelu, who = heittovuorossa oleva, game = hänen pisteensä ja heittonsa
 let match = newMatch(store.names, store.elim), who = 0, game = match.players[0].game, phase = 'title';    // title | aim | fly | count | lift | over
-let yaw = 0, focus = 3.6, turn = 0, pull = 0, power = 0, charge = null;
+let yaw = 0, focus = 3.6, pull = 0, power = 0, charge = null;
 let clock = 0, lift = null, outcome = null, saidLast = false;
 const eye = new T.Vector3(0, 1.15, 0), look = new T.Vector3(1.8, .9, -8); let fov = 50, snap = true;
 
@@ -77,24 +79,27 @@ function hud() {
   const first = !game.throws.length;
   $('hint').textContent = phase === 'count' ? (desk ? 'Klikkaa ja jatka' : 'Napauta ja jatka') : phase !== 'aim' ? '' : strict() && game.misses === 2 ? `Vielä yksi huti ${multi() ? 'pudottaa pelistä' : 'päättää pelin'}` : needed() ? `Keila ${needed()} voittaa` : first ? (desk ? 'Tartu kapulaan ja heilauta hiirtä ylöspäin' : 'Pyyhkäise kapulaa ylöspäin') : '';
 }
-// Kapulan kulma: 0 = poikittain, ±90° = pitkittäin. Lähellä niitä kulma napsahtaa kohdalleen.
 const DEG = Math.PI / 180;
-function setTurn(a) {
-  a = ((a + Math.PI / 2) % Math.PI + Math.PI) % Math.PI - Math.PI / 2;
-  if (Math.abs(a) < 5 * DEG) a = 0; if (Math.abs(a) > 85 * DEG) a = Math.PI / 2;
-  turn = a; drawTurn();
-}
+// Kapulan asento heittäjän suhteen (pose). Mallin pituusakseli on y, joten poikittain = kaato kyljelleen.
+const Z90 = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 0, 1), Math.PI / 2), YAX = new T.Vector3(0, 1, 0), ax = new T.Vector3();
+const flat = a => new T.Quaternion().setFromAxisAngle(YAX, a).multiply(Z90);
+const pose = flat(0), axisOf = () => ax.set(0, 1, 0).applyQuaternion(pose);
+function setPose(q) { pose.copy(q).normalize(); drawTurn(); }
 function drawTurn() {
-  const d = Math.round(turn / DEG), name = d === 0 ? 'Poikittain' : d === 90 ? 'Pitkittäin' : `Vinossa ${Math.abs(d)}°`;
-  $('turn').firstElementChild.style.transform = `rotate(${-d}deg)`; $('turn').lastElementChild.textContent = name;
+  const a = axisOf(), up = Math.abs(a.y), l = Math.hypot(a.x, a.z), s = a.x < 0 ? -1 : 1, d = Math.round(Math.atan2(-a.z * s, a.x * s) / DEG);
+  const name = up > .97 ? 'Pystyssä' : up > .12 ? 'Kallellaan' : Math.abs(d) < 5 ? 'Poikittain' : Math.abs(d) > 85 ? 'Pitkittäin' : `Vinossa ${Math.abs(d)}°`;
+  // Kuvake näyttää maata vasten olevan kapulan ylhäältä ja kallistetun heittäjän silmin
+  $('turn').firstElementChild.style.transform = up > .12 ? `rotate(${Math.round(-Math.atan2(a.y * s, a.x * s) / DEG)}deg) scaleX(${Math.max(.4, Math.hypot(a.x, a.y)).toFixed(2)})` : `rotate(${-d}deg)`;
+  $('turn').lastElementChild.textContent = name;
   $('turn').setAttribute('aria-label', `Kapulan asento: ${name}. Vaihda.`);
 }
-// Kulmanappi: napautus vaihtaa ääriasentojen välillä, veto sivulle kääntää portaattomasti
-let knob = null;
-$('turn').onpointerdown = e => { if (phase === 'aim' && !e.button) { knob = { x: e.clientX, turn, moved: false }; e.currentTarget.setPointerCapture(e.pointerId); } };
-$('turn').onpointermove = e => { if (!knob || phase !== 'aim') return; const d = e.clientX - knob.x; if (Math.abs(d) > 6) knob.moved = true; if (knob.moved) setTurn(knob.turn + d / 130 * Math.PI / 2); };
-$('turn').onpointercancel = () => knob = null;
-$('turn').onclick = () => { const dragged = knob?.moved; knob = null; if (phase === 'aim' && !dragged) setTurn(turn ? 0 : Math.PI / 2); };
+// Pyörityksen lopuksi melkein vaakasuora, poikittainen tai pitkittäinen asento napsahtaa kohdalleen
+function settle() {
+  const a = axisOf(); if (Math.abs(a.y) > .1) return;
+  let t = Math.atan2(-a.z * Math.sign(a.x || 1), Math.abs(a.x)); if (Math.abs(t) < 5 * DEG) t = 0; if (Math.abs(t) > 85 * DEG) t = Math.PI / 2; setPose(flat(t));
+}
+// Napautus suoristaa kapulan ja vaihtaa poikittaisen ja pitkittäisen välillä
+$('turn').onclick = () => { if (phase === 'aim') { const a = axisOf(); setPose(flat(Math.abs(a.x) > .99 ? Math.PI / 2 : 0)); } };
 
 let bannerT;
 function banner(big, small, ms = 1900, name) { const b = $('banner'); b.className = name ? 'name' : ''; b.hidden = false; b.firstElementChild.textContent = big; b.lastElementChild.textContent = small; clearTimeout(bannerT); bannerT = setTimeout(() => b.hidden = true, ms); }
@@ -125,7 +130,7 @@ function sheet(mode) {
 }
 const callTurn = () => { if (multi()) banner(mine(), 'heittää', 1500, true); };
 function start(fresh) {
-  if (fresh || match.over || !same()) { match = newMatch(store.names, store.elim); who = 0; game = match.players[0].game; store.saved = null; save(); sim.place(startLayout()); turn = 0; }
+  if (fresh || match.over || !same()) { match = newMatch(store.names, store.elim); who = 0; game = match.players[0].game; store.saved = null; save(); sim.place(startLayout()); setPose(flat(0)); }
   $('sheet').hidden = true; $('hud').hidden = false; phase = 'aim'; aimHome();
   pull = hand.x = hand.y = 0; syncPins(); hud(); callTurn();
 }
@@ -185,49 +190,66 @@ const pitch = () => Math.atan2(CAM.y - PIN_H / 2, focus + CAM.z) - aimFov() * Ma
 // Leveällä näytöllä kuva tarkennetaan lähemmäs, jotta keilojen numerot erottuvat
 const near = () => camera.aspect > 1.2 ? .8 : 1;
 const aimFov = () => near() * clamp(2 * Math.atan(1.2 / (focus + .3)) * 180 / Math.PI, 17, 40);
+// Heitto lähtee siitä, missä kapula on kädessä, ja siinä asennossa, johon se on käännetty.
+// Ylempää irrotettu kapula lähtee loivemmin, jotta se tulee keiloille yhtä vauhdikkaasti.
+const face = (q = new T.Quaternion()) => q.setFromAxisAngle(YAX, -yaw);
 function toss(dist, side, el) {
-  const s = startPoint(); slide.copy(log.position).sub(s); yaw = clamp(yaw + side, -1.3, 1.3);
-  sim.launch({ start: s, yaw, dist: clamp(dist, 1.3, 12), turn, el });
+  const p = log.position, s = { x: p.x, y: clamp(p.y, .3, 1.5), z: p.z }; yaw = clamp(yaw + side, -1.3, 1.3);
+  sim.launch({ start: s, yaw, dist: clamp(dist, Math.hypot(s.x, s.z) + .3, 12), el: Math.max(.05, el - .35 * Math.max(0, s.y - .57)), rot: face().multiply(pose) });
   phase = 'fly'; clock = 0; saidLast = false; pull = hand.x = hand.y = 0; power = 0; hud();
 }
 
 // Kapula kädessä: se seuraa hiirtä tai sormea vapaasti joka suuntaan, myös lähtökohdan alle ja lähemmäs heittäjää.
-// Heitto lasketaan aina lähtöpisteestä. slide = ero, joka häivytetään lennon alussa, jotta kapula lähtee siitä missä se on.
-const hand = { x: 0, y: 0 }, slide = new T.Vector3(), hv = new T.Vector3();
+const hand = { x: 0, y: 0 }, hv = new T.Vector3();
 function carry() {
   camera.updateMatrixWorld(); hv.copy(log.position).applyMatrix4(camera.matrixWorldInverse);
   const t = Math.tan(camera.fov * Math.PI / 360), m = 2 * t / innerHeight, up = -hand.y / innerHeight, w = t * camera.aspect;
-  const x = clamp(hv.x / -hv.z + hand.x * m, -.94 * w, .94 * w), y = clamp(hv.y / -hv.z - hand.y * m, -.93 * t, .93 * t), d = -hv.z * (1 + clamp(up, -.25, 1) * (up < 0 ? .8 : .5));
+  const x = clamp(hv.x / -hv.z + hand.x * m, -.94 * w, .94 * w), y = clamp(hv.y / -hv.z - hand.y * m, -.93 * t, .93 * t), d = -hv.z * (1 + clamp(up, -.25, 1) * (up < 0 ? .8 : .15));
   log.position.set(x * d, y * d, -d).applyMatrix4(camera.matrixWorld);
 }
 
 let g = null; const cv = $('view');
 // Tarttuuko kosketus kapulaan: etäisyys ruudulla kapulan akselista, reunus GRAB pikseliä kapulan pinnan ulkopuolella
 const GRAB = 16, ends = [new T.Vector3(), new T.Vector3()];
-function onLog(x, y) {
+// Kapulan keskipisteessä on näkymätön pallo. Keskeltä tartuttu kapula on kädessä (hold), päistä tai vierestä pallo pyörii (spin).
+function grip(x, y) {
   log.updateWorldMatrix(true, false);
-  const [a, b] = ends.map((v, i) => {
-    v.set(0, i ? LOG_H / 2 : -LOG_H / 2, 0).applyMatrix4(log.matrixWorld);
-    const r = R / v.distanceTo(camera.position) / Math.tan(camera.fov * Math.PI / 360) * innerHeight / 2;
-    v.project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight, r };
-  });
-  const dx = b.x - a.x, dy = b.y - a.y, k = clamp(((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1), 0, 1);
-  return Math.hypot(x - a.x - dx * k, y - a.y - dy * k) < a.r + (b.r - a.r) * k + GRAB;
+  const px = d => innerHeight / 2 / Math.tan(camera.fov * Math.PI / 360) / d, D = log.position.distanceTo(camera.position), r = R * px(D);
+  const [a, b] = ends.map((v, i) => { v.set(0, i ? LOG_H / 2 : -LOG_H / 2, 0).applyMatrix4(log.matrixWorld).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; });
+  const dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy), cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2, ball = Math.max(LOG_H / 2 * px(D) * 1.3, 80);
+  const k = L ? ((x - cx) * dx + (y - cy) * dy) / L : 0, e = Math.abs(k) - L / 2, off = Math.hypot(Math.max(0, e), L ? ((x - cx) * dy - (y - cy) * dx) / L : Math.hypot(x - cx, y - cy));
+  const kind = off < r + GRAB && Math.abs(k) < Math.max(L * .3, r + 6) ? 'hold' : off < r + GRAB || Math.hypot(x - cx, y - cy) < ball ? 'spin' : null;
+  return { kind, cx, cy, ball };
+}
+// Ruudun piste pallon pinnalla kameran koordinaatistossa. Pallon reunan ulkopuolella veto kallistaa kapulaa ruudun tasossa.
+const onBall = (q, x, y) => { const u = (x - q.cx) / q.ball, v = (q.cy - y) / q.ball, r = u * u + v * v; return new T.Vector3(u, v, r < .5 ? Math.sqrt(1 - r) : .5 / Math.sqrt(r)).normalize(); };
+function roll(x, y) {
+  const c = camera.quaternion, w = face(), d = new T.Quaternion().setFromUnitVectors(g.from, onBall(g.at, x, y));
+  // kamera -> maailma -> heittäjän koordinaatisto
+  const m = w.clone().invert().multiply(c); setPose(m.clone().multiply(d).multiply(m.invert()).multiply(g.pose));
 }
 cv.addEventListener('pointerdown', e => {
   if (phase === 'count' || phase === 'lift') return skip();
   if (phase !== 'aim' || g || e.button) return;
   if ($('banner').className) $('banner').hidden = true;
   cv.setPointerCapture(e.pointerId);
-  g = { id: e.pointerId, x: e.clientX, y: e.clientY, yaw };
-  if (onLog(e.clientX, e.clientY)) g.ele = gesture(at(e), (g.mouse = e.pointerType === 'mouse') ? MOUSE : Math.min(innerWidth / 440, innerHeight / 760), g.mouse);
+  const at0 = grip(e.clientX, e.clientY);
+  g = { id: e.pointerId, x: e.clientX, y: e.clientY, yaw, kind: at0.kind, at: at0, pose: pose.clone(), kept: pose.clone(), from: onBall(at0, e.clientX, e.clientY), still: performance.now() };
+  if (g.kind) g.ele = gesture(at(e), (g.mouse = e.pointerType === 'mouse') ? MOUSE : Math.min(innerWidth / 440, innerHeight / 760), g.mouse);
 });
 const at = e => ({ x: e.clientX, y: e.clientY, t: e.timeStamp });
-const cursor = e => { if (e.pointerType === 'mouse') cv.style.cursor = g ? 'grabbing' : phase === 'aim' && onLog(e.clientX, e.clientY) ? 'grab' : phase === 'aim' ? 'move' : ''; };
+const cursor = e => { if (e.pointerType === 'mouse') cv.style.cursor = g ? 'grabbing' : phase !== 'aim' ? '' : { hold: 'grab', spin: 'crosshair' }[grip(e.clientX, e.clientY).kind] ?? 'move'; };
+// Pyöritys muuttuu heitoksi, kun liike on nopea ja nouseva. Kapula palaa silloin asentoon, jossa se oli ennen heittoliikettä.
+const FLING = f => f && f.len >= 90 && f.v >= .9;
 cv.addEventListener('pointermove', e => {
   cursor(e);
   if (!g || e.pointerId !== g.id) return;
-  if (g.ele) { for (const c of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) g.ele.move(at(c)); hand.x = e.clientX - g.x; hand.y = e.clientY - g.y; }
+  if (g.ele) {
+    let f; for (const c of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) f = g.ele.move(at(c));
+    g.still = performance.now();
+    if (g.kind === 'spin' && FLING(f)) { g.kind = 'hold'; setPose(g.kept); }
+    if (g.kind === 'spin') roll(e.clientX, e.clientY); else { hand.x = e.clientX - g.x; hand.y = e.clientY - g.y; }
+  }
   else { const w = 2 * Math.atan(Math.tan(fov * Math.PI / 360) * camera.aspect); yaw = clamp(g.yaw - (e.clientX - g.x) / innerWidth * w, -1.1, 1.1); }
 });
 const drop = e => {
@@ -235,21 +257,22 @@ const drop = e => {
   const q = g, f = q.ele?.end(at(e));
   g = null; cursor(e);
   if (phase !== 'aim') return;
-  if (f) {
+  const tap = Math.hypot(e.clientX - q.x, e.clientY - q.y) < 9;
+  if (f && q.kind === 'spin' && FLING(f.toss)) { setPose(q.kept); q.kind = 'hold'; }
+  if (f && q.kind === 'hold') {
     // Pyyhkäisyn vinous kääntää heittoa
-    if (e.type === 'pointerup' && f.toss) { const dist = q.mouse ? reach(f.toss.v, REACH_MOUSE) : reach(f.toss.v); return toss(dist, clamp(Math.atan2(f.toss.dx, Math.max(f.toss.up, 1)) * .3, -.25, .25), q.mouse ? arcMouse(f.toss.len, dist) : arc(f.toss.len)); }
+    if (e.type === 'pointerup' && f.toss) { const v = calmed(f.toss.v, f.toss.len, q.mouse ? 290 : 350), dist = q.mouse ? reach(v, REACH_MOUSE) : reach(v); return toss(dist, clamp(Math.atan2(f.toss.dx, Math.max(f.toss.up, 1)) * .3, -.25, .25), q.mouse ? arcMouse(f.toss.len * MOUSE, dist) : arc(f.toss.len)); }
     if (f.held) $('hint').textContent = 'Päästä irti kesken heilautuksen'; else if (f.short) $('hint').textContent = 'Pyyhkäise pidemmälle ylöspäin';
-  } else if (e.type === 'pointerup' && Math.hypot(e.clientX - q.x, e.clientY - q.y) < 9) {
+  } else if (f && !tap) settle();
+  else if (e.type === 'pointerup' && tap) {
     const L = sim.layout().map(p => { const v = new T.Vector3(p.x, PIN_H / 2, p.z).project(camera); return { ...p, d: Math.hypot((v.x + 1) / 2 * innerWidth - e.clientX, (1 - v.y) / 2 * innerHeight - e.clientY) }; });
     const c = L.reduce((a, b) => a.d < b.d ? a : b); if (c.d < 60) { aimAt(c); hud(); }
   }
 };
-// Hiiren rulla kääntää kapulaa, myös kädessä
-let wheel = 0;
+// Hiiren rulla kääntää kapulaa pystyakselin ympäri
 cv.addEventListener('wheel', e => {
-  if (phase !== 'aim' || e.ctrlKey) return;
-  if (Math.abs(Math.sin(wheel - turn)) > .1) wheel = turn;     // kulmaa on vaihdettu muualta
-  wheel += clamp(e.deltaY * (e.deltaMode ? 33 : 1), -100, 100) / 100 * 15 * DEG; setTurn(wheel);
+  if (phase !== 'aim' || e.ctrlKey || g?.kind === 'spin') return;
+  setPose(new T.Quaternion().setFromAxisAngle(YAX, clamp(e.deltaY * (e.deltaMode ? 33 : 1), -100, 100) / 100 * 15 * DEG).multiply(pose));
 }, { passive: true });
 cv.addEventListener('pointerup', drop); cv.addEventListener('pointercancel', drop);
 
@@ -310,13 +333,14 @@ function frame(ms) {
   const dt = Math.min((ms - prev) / 1000, .05); prev = ms; clock += dt;
 
   if (phase === 'aim') {
+    if (g?.kind === 'spin' && performance.now() - g.still > 250) g.kept.copy(pose);      // paikalleen pysähtynyt asento jää voimaan
     const k = (keys.has('ArrowRight') - keys.has('ArrowLeft')) * dt * .25; yaw = clamp(yaw + k, -1.1, 1.1);
     if (charge !== null) { charge += dt; power = MAX_D * (.5 - .5 * Math.cos(charge * 1.6)); pull = .08 * power / MAX_D; }
   }
   if (phase === 'fly') {
     acc += dt * (sim.land ? 1 : SLOWMO); let done = false;
     while (acc >= 1 / 240 && !done) { acc -= 1 / 240; done = sim.step(); }
-    syncPins(); copy(log, sim.log); const k = clamp(1 - clock / .4, 0, 1); log.position.addScaledVector(slide, k * k * (3 - 2 * k));
+    syncPins(); copy(log, sim.log);
     if (done) { acc = 0; count(); }
   }
   if (phase === 'count' && clock > (tags.length ? 1.7 : 1)) beginLift();
@@ -336,9 +360,9 @@ function frame(ms) {
     wantEye.set(-s * CAM.z, CAM.y, c * CAM.z); wantLook.set(wantEye.x + s * 5, CAM.y - Math.tan(p) * 5, wantEye.z - c * 5); wf = aimFov();
   } else {
     const back = Math.max(.2, focus - 1.9);
-    wantEye.set(Math.sin(yaw) * back, 1.15, -Math.cos(yaw) * back); wantLook.set(Math.sin(yaw) * (focus + .1), .02, -Math.cos(yaw) * (focus + .1)); wf = 50 * near();
+    wantEye.set(Math.sin(yaw) * back, 1.15, -Math.cos(yaw) * back); wantLook.set(Math.sin(yaw) * (focus + .1), .02 + (phase === 'fly' && !sim.land ? clamp((log.position.y - .85) * 1.6, 0, .9) : 0), -Math.cos(yaw) * (focus + .1)); wf = 50 * near();
   }
-  const rate = snap ? 1 : 1 - Math.exp(-dt * (phase === 'aim' ? 9 : phase === 'fly' && !sim.land ? 1.8 : 2.6)); snap = false;
+  const rate = snap ? 1 : 1 - Math.exp(-dt * (phase === 'aim' ? 9 : 2.6)); snap = false;
   eye.lerp(wantEye, rate); look.lerp(wantLook, rate); fov += (wf - fov) * rate;
   camera.position.copy(eye); camera.lookAt(look); camera.fov = fov; camera.updateProjectionMatrix();
   view.lightAt(Math.sin(yaw) * focus, -Math.cos(yaw) * focus);
@@ -349,8 +373,7 @@ function frame(ms) {
     log.position.set(s.x + Math.sin(yaw) * away, s.y - pull * .5, s.z - Math.cos(yaw) * away);
     if (!g?.ele) { const k = Math.exp(-dt * 12); hand.x *= k; hand.y *= k; }      // irti päästetty kapula palaa lähtökohtaan
     if (Math.hypot(hand.x, hand.y) > .5) carry();
-    qy.setFromAxisAngle(UP, turn - yaw);
-    qa.setFromEuler(new T.Euler(0, 0, Math.PI / 2)).premultiply(qy); log.quaternion.slerp(qa, 1 - Math.exp(-dt * 14));
+    qa.copy(face(qy)).multiply(pose); log.quaternion.slerp(qa, 1 - Math.exp(-dt * (g?.kind === 'spin' ? 45 : 14)));
   }
   view.render(calm ? 0 : ms / 1000);
   for (const [el, n] of tags) { const v = meshes.get(n).position.clone(); v.y += .07; v.project(camera); el.style.transform = `translate(${(v.x + 1) / 2 * innerWidth}px,${(1 - v.y) / 2 * innerHeight}px)`; }

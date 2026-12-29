@@ -29,10 +29,10 @@ Mölkky-peli selaimeen, tietokoneelle ja puhelimelle. Pelaa yksin ennätystä va
 |---|---|---|
 | Heitto | tartu kapulaan ja pyyhkäise ylöspäin | välilyönti pohjaan ja irrotus |
 | Suunta | pyyhkäisyn suunta, tai raahaa maisemaa sivulle | nuolet |
-| Kapulan kulma | kulmanapin veto sivulle tai napautus, tai hiiren rulla | K |
+| Kapulan asento | vedä kapulan päästä tai vierestä, tai kulmanappi, tai hiiren rulla | K |
 | Valikko | valikkonappi | Esc |
 
-Pyyhkäisyn nopeus määrää heiton pituuden ja liikkeen pituus kaaren korkeuden.
+Pyyhkäisyn nopeus määrää heiton pituuden ja liikkeen pituus kaaren korkeuden. Nopea liike ylöspäin on aina heitto, myös kapulan päästä tartuttuna.
 
 ## Kehitys
 

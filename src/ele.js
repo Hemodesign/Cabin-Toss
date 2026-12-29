@@ -29,6 +29,7 @@ export function gesture({ x, y, t }, unit = 1, mouse = false) {
       else if (n.y >= base) o = { x: n.x, y: base, t: n.t - LEAD };
     }
     p = n; if (h.at(-1).t < n.t || h.length === 1) h.push(n);
+    const f = stroke(n); return f.ok ? { len: f.len, v: mouse ? peak() : average(f, n) } : { len: 0, v: 0 };      // liike juuri nyt
   }
   const rest = n => { if (n.y - base > 40 * unit) base = n.y; };       // lepo selvästi alempana: uusi aloituskohta
   function restart(n) {
