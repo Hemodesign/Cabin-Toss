@@ -1,6 +1,6 @@
-# Cabin-Toss
+# Pölkky
 
-Mölkky-peli selaimeen, tietokoneelle ja puhelimelle. Pelaa yksin ennätystä vastaan tai 2–12 pelaajan kesken vuorotellen samalla laitteella.
+Pölkky on keilojen heittopeli selaimeen, tietokoneelle ja puhelimelle. Pelaa yksin ennätystä vastaan tai 2–12 pelaajan kesken vuorotellen samalla laitteella.
 
 **[Pelaa selaimessa](https://hemodesign.github.io/Cabin-Toss/)**
 

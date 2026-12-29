@@ -107,7 +107,7 @@ function sheet(mode) {
   } else if (mode === 'out') {
     $('title').textContent = 'Kolme hutia'; $('lead').textContent = `Peli päättyi ${game.score} pisteeseen.${record}`;
   } else {
-    $('title').textContent = 'Mölkky';
+    $('title').textContent = 'Pölkky';
     $('lead').textContent = party ? 'Ensimmäisenä tasan 50 pisteeseen päässyt voittaa.' : 'Kerää tasan 50 pistettä mahdollisimman vähillä heitoilla.' + record;
     $('go').textContent = !begun() ? 'Pelaa' : multi() ? `Jatka peliä, vuorossa ${mine()}` : `Jatka peliä, ${game.score} pistettä`; $('fresh').hidden = !begun();
   }

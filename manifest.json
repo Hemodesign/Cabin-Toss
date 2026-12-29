@@ -1,7 +1,7 @@
 {
-  "name": "Mölkky",
-  "short_name": "Mölkky",
-  "description": "Mölkky mökkipihalla yksin tai kavereiden kanssa",
+  "name": "Pölkky",
+  "short_name": "Pölkky",
+  "description": "Keilojen heittopeli mökkipihalla yksin tai kavereiden kanssa",
   "lang": "fi",
   "start_url": "./",
   "scope": "./",

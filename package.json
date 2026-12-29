@@ -1,7 +1,7 @@
 {
   "name": "cabin-toss",
   "version": "1.0.0",
-  "description": "Mölkky-heittopeli tietokoneelle ja puhelimelle, 1–12 pelaajaa",
+  "description": "Pölkky, keilojen heittopeli tietokoneelle ja puhelimelle, 1–12 pelaajaa",
   "scripts": {
     "test": "node testit/test.js",
     "paketoi": "node tyokalut/paketoi.mjs"
