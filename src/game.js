@@ -2,7 +2,7 @@
 import * as T from 'three';
 import { ready, createSim, newMatch, playTurn, ranking, startLayout, PIN_H, LOG_H, R } from './sim.js';
 import { gesture } from './ele.js';
-import { aim, arc, MOUSE } from './heitto.js';
+import { aim, over, arc, MOUSE } from './heitto.js';
 import { buildScene, makePin, makeLog, setWood, asset, VIEWS, WOODS } from './scene.js';
 
 const $ = id => document.getElementById(id);
@@ -179,9 +179,9 @@ const near = () => camera.aspect > 1.2 ? .8 : 1;
 const aimFov = () => near() * clamp(2 * Math.atan(1.2 / (focus + .3)) * 180 / Math.PI, 17, 40);
 // Heitto lähtee siitä, missä kapula on kädessä, ja siinä asennossa, johon se on käännetty.
 const face = (q = new T.Quaternion()) => q.setFromAxisAngle(YAX, -yaw);
-function toss({ dist, el }, side) {
-  const p = log.position, s = { x: p.x, y: clamp(p.y, .3, 1.5), z: p.z }, rot = face().multiply(pose); yaw = clamp(yaw + side, -1.3, 1.3);
-  sim.launch({ start: s, yaw, dist: clamp(dist, Math.hypot(s.x, s.z) + .3, 12), el, rot });
+function toss({ dist, el }, side, tumble = 0) {
+  const p = log.position, s = { x: p.x, y: clamp(p.y, .3, 1.7), z: p.z }, rot = face().multiply(pose); yaw = clamp(yaw + side, -1.3, 1.3);
+  sim.launch({ start: s, yaw, dist: clamp(dist, Math.hypot(s.x, s.z) + .3, 12), el, rot, tumble });
   phase = 'fly'; clock = 0; saidLast = false; pull = hand.x = hand.y = 0; power = 0; hud();
 }
 
@@ -220,7 +220,7 @@ cv.addEventListener('pointerdown', e => {
   if ($('banner').className) $('banner').hidden = true;
   cv.setPointerCapture(e.pointerId);
   const at0 = grip(e.clientX, e.clientY);
-  g = { id: e.pointerId, x: e.clientX, y: e.clientY, yaw, kind: at0.kind, at: at0, pose: pose.clone(), kept: pose.clone(), from: onBall(at0, e.clientX, e.clientY), still: performance.now() };
+  g = { id: e.pointerId, x: e.clientX, y: e.clientY, yaw, kind: at0.kind, at: at0, pose: pose.clone(), kept: pose.clone(), from: onBall(at0, e.clientX, e.clientY), still: performance.now(), dy: 0, lag: 0, over: false, raised: false };
   if (g.kind) g.ele = gesture(at(e), (g.mouse = e.pointerType === 'mouse') ? MOUSE : Math.min(innerWidth / 440, innerHeight / 760), g.mouse);
 });
 const at = e => ({ x: e.clientX, y: e.clientY, t: e.timeStamp });
@@ -234,7 +234,12 @@ cv.addEventListener('pointermove', e => {
     let f; for (const c of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) f = g.ele.move(at(c));
     g.still = performance.now();
     if (g.kind === 'spin' && FLING(f)) { g.kind = 'hold'; setPose(g.kept); }
-    if (g.kind === 'spin') roll(e.clientX, e.clientY); else { hand.x = e.clientX - g.x; hand.y = e.clientY - g.y; }
+    if (g.kind === 'spin') roll(e.clientX, e.clientY);
+    else {
+      // Yläkautta heitettäessä kapula jää ylös, vaikka sormi jatkaa alas, joten se lähtee ylhäältä
+      const y = e.clientY - g.y; if (g.over = f.over) g.lag -= y - g.dy; g.dy = y; hand.x = e.clientX - g.x; hand.y = y + g.lag;
+      g.raised = f.raised;
+    }
   }
   else { const w = 2 * Math.atan(Math.tan(fov * Math.PI / 360) * camera.aspect); yaw = clamp(g.yaw - (e.clientX - g.x) / innerWidth * w, -1.1, 1.1); }
 });
@@ -248,6 +253,7 @@ const drop = e => {
   if (f && q.kind === 'hold') {
     // Pyyhkäisyn vinous kääntää heittoa
     if (e.type === 'pointerup' && f.toss) return toss(aim(f.toss, q.mouse), clamp(Math.atan2(f.toss.dx, Math.max(f.toss.up, 1)) * .3, -.25, .25));
+    if (e.type === 'pointerup' && f.over) return toss(over(f.over, q.mouse), clamp(Math.atan2(f.over.dx, f.over.up) * .3, -.25, .25), 9);
     if (f.held) $('hint').textContent = 'Päästä irti kesken heilautuksen'; else if (f.short) $('hint').textContent = 'Pyyhkäise pidemmälle ylöspäin';
   } else if (f && !tap) settle();
   else if (e.type === 'pointerup' && tap) {
@@ -312,12 +318,15 @@ function syncPins() { for (const p of sim.pins) copy(meshes.get(p.n), p.body); }
 
 // --- Ruudunpäivitys ---
 const wantEye = new T.Vector3(), wantLook = new T.Vector3(), qa = new T.Quaternion(), qy = new T.Quaternion(), UP = new T.Vector3(0, 1, 0), ID = new T.Quaternion();
-let prev = 0, acc = 0;
+let prev = 0, acc = 0, tip = false; const TIP = 'Pyyhkäise alas, niin heität yläkautta';
 function frame(ms) {
   requestAnimationFrame(frame);
   if (document.body.dataset.phase !== phase) document.body.dataset.phase = phase;
   const dt = Math.min((ms - prev) / 1000, .05); prev = ms; clock += dt;
 
+  // Ohje, kun kapulaa pidetään ylhäällä paikallaan
+  const up = phase === 'aim' && g?.kind === 'hold' && g.raised && performance.now() - g.still > 200, h = $('hint');
+  if (up !== tip) { tip = up; if (up) h.textContent = TIP; else if (h.textContent === TIP) hud(); }
   if (phase === 'aim') {
     if (g?.kind === 'spin' && performance.now() - g.still > 250) g.kept.copy(pose);      // paikalleen pysähtynyt asento jää voimaan
     const k = (keys.has('ArrowRight') - keys.has('ArrowLeft')) * dt * .25; yaw = clamp(yaw + k, -1.1, 1.1);
@@ -360,6 +369,7 @@ function frame(ms) {
     const s = startPoint(), away = -pull * 1.2;
     log.position.set(s.x + Math.sin(yaw) * away, s.y - pull * .5, s.z - Math.cos(yaw) * away);
     if (!g?.ele) { const k = Math.exp(-dt * 12); hand.x *= k; hand.y *= k; }      // irti päästetty kapula palaa lähtökohtaan
+    else if (g.lag && !g.over) { g.lag *= Math.exp(-dt * 10); hand.y = g.dy + g.lag; }
     if (Math.hypot(hand.x, hand.y) > .5) carry();
     qa.copy(face(qy)).multiply(pose); log.quaternion.slerp(qa, 1 - Math.exp(-dt * (g?.kind === 'spin' ? 45 : 14)));
   }

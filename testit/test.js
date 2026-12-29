@@ -1,7 +1,7 @@
 import assert from 'node:assert';
 import { createSim, ready, applyThrow, newGame, newMatch, playTurn, ranking, startLayout, R } from '../src/sim.js';
 import { gesture } from '../src/ele.js';
-import { aim } from '../src/heitto.js';
+import { aim, over } from '../src/heitto.js';
 // Heittoele: heiluttelu, kääntö tai tauko ennen heittoa ei saa muuttaa heittoa
 for (const mouse of [false, true]) {
   // Reitti: [dx, dy, kesto ms] peräkkäin, näyte 8 ms välein. Palauttaa heiton ja käännön.
@@ -79,6 +79,13 @@ for (const mouse of [false, true]) { const go = (v, len) => { let top = 0, hits 
   assert(go(.32, 240).dist < 2.6, 'lyhyt'); assert(go(mouse ? 6 : 4.7, 240).dist > 5, 'pitkä'); assert(go(1.5, 480).top > go(1.5, 240).top + .05, 'kaari'); }
 // Sormella vähän kovempi heitto pitenee vähän, eikä pituus hyppää missään kohdassa
 for (const len of [250, 340, 450]) { const d = v => aim({ v, len }, false).dist; assert(d(2.8) < 3.85 && d(3.2) < 4.1 && d(4) < 5.1, 'vähän kovempi'); for (let v = 1; v < 6; v += .1) assert(d(v + .1) - d(v) < .18, `hyppy ${len} ${v}`); }
+// Yläkautta: nosto, pito ja nopea pyyhkäisy alas. ups = lisäksi heilautus takaisin ylös
+for (const mouse of [false, true]) { const smash = (up, down, T, { stop = 400, wait = 8, ups = 0 } = {}) => { let t = 0; const g = gesture({ x: 0, y: 600, t }, 1, mouse), go = (a, d, T) => { const t0 = t; for (let q = 8; q <= T; q += 8) { const u = q / T; g.move({ x: 0, y: a + d * u * u * (3 - 2 * u), t: t = t0 + q }); } };
+    go(600, -up, 400); t += stop; go(600 - up, down, T); if (ups) go(600 - up + down, -ups, 200); return g.end({ x: 0, y: 600 - up + down - ups, t: t + wait }); };
+  for (const up of [180, 300]) for (const [down, T] of [[220, 160], [260, 240], [320, 240]]) for (const stop of [30, 400]) { const e = smash(up, down, T, { stop }), name = `yläkautta ${mouse} ${up} ${down} ${T} ${stop}`; assert(e.over && !e.toss, name); const a = over(e.over, mouse); assert(a.dist > 3.4 && a.dist < 3.9, `${name}: ${a.dist}`); }
+  assert(!smash(260, 260, 1200).over, 'hidas laskeminen'); assert(!smash(40, 220, 160).over, 'ei nostettu'); assert(!smash(260, 260, 200, { wait: 500 }).over, 'pysäytetty'); assert(!smash(260, 0, 0, { stop: 500 }).toss, 'pelkkä nosto');
+  const b = smash(200, 260, 200, { ups: 280 }); assert(b.toss && !b.over, 'takaheilautus ja tavallinen heitto'); }
+for (const turn of [0, Math.PI / 4, Math.PI / 2]) { let hits = 0, fell = 0; for (let i = 0; i < 6; i++) { const s = createSim(); s.launch({ start: { x: 0, y: .84, z: -1.4 }, yaw: (i - 2.5) * .01, turn, tumble: 9, ...over({ v: 1.4, len: 260 }, false) }); let n = 0; while (!s.step()) assert(n++ < 6000, 'pysähtyy'); hits += s.result().fallen.length > 0; fell += s.result().fallen.length / 6; } console.log('yläkautta, kapula', Math.round(turn * 57.3) + '°', 'osumia', hits + '/6', 'kaatui', fell.toFixed(1)); assert(hits >= 5, 'yläkautta osuu'); }
 // Monta heittoa peräkkäin
 { const s = createSim(); let g = newGame(), n = 0;
   while (!g.over && n++ < 60) { const L = s.layout(), need = 50 - g.score, t = L.find(p => p.n === need) || L[n % 12];

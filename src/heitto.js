@@ -16,6 +16,10 @@ const reach = (v, P) => {
 };
 // Pyyhkäisyn pituus -> lähtökulma (rad): lyhyt lentää matalana, pitkä kaartaa korkealta
 export const arc = len => .2 + .45 * Math.min(1, len / 650) ** 1.35;
+// Yläkautta kapula lähtee ylhäältä lähes suoraan kohti maata: samat pituudet kuin alakautta, mutta kovempi vauhti. Kaukaisiin kohteisiin loivemmin.
+export function over({ v, len }, mouse) {
+  const { dist } = aim({ v, len: len * 1.4 }, mouse); return { dist, el: Math.min(.15, -.1 + .12 * (dist - 3.6)) };
+}
 export function aim({ v, len }, mouse) {
   const dist = Math.min(reach(v, mouse ? REACH_MOUSE : REACH), reach(v * (len / (mouse ? FULL_MOUSE : FULL)) ** 1.5, POWER));
   // Pitkä hiiriheitto kaartaa aina korkealta, ettei kapula iskeydy keiloihin matalana ja luonnottoman lujaa
