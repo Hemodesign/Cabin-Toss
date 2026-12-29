@@ -1,0 +1,21 @@
+{
+  "name": "cabin-toss",
+  "version": "1.0.0",
+  "description": "Mölkky-heittopeli tietokoneelle ja puhelimelle, 1–12 pelaajaa",
+  "scripts": {
+    "test": "node testit/test.js",
+    "paketoi": "node tyokalut/paketoi.mjs"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "0.21.0",
+    "three": "0.186.1"
+  },
+  "type": "module",
+  "private": true,
+  "devDependencies": {
+    "@fontsource/figtree": "^6.0.0",
+    "@fontsource/zilla-slab": "^6.0.0",
+    "esbuild": "^0.28.2"
+  },
+  "license": "UNLICENSED"
+}

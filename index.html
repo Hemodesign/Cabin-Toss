@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<title>Mölkky</title>
+<meta name="description" content="Mölkky mökkipihalla selaimessa: yksin tai 2–12 pelaajalla, hiirellä tai kosketusnäytöllä.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#a9cfd6">
+<meta name="apple-mobile-web-app-title" content="Mölkky">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="kuvake-192.png">
+<link rel="apple-touch-icon" href="kuvake-192.png">
+<link rel="stylesheet" href="src/style.css">
+<script type="importmap">{"imports":{"three":"./lib/three.js","@dimforge/rapier3d-compat":"./lib/rapier.js"}}</script>
+</head>
+<body>
+<canvas id="view" aria-label="Pelinäkymä"></canvas>
+<div id="tags" aria-hidden="true"></div>
+
+<div id="hud" hidden>
+  <section id="plaque" class="wood" aria-live="polite">
+    <b id="score">0</b>
+    <div><span id="need"></span><span id="count"></span>
+      <i id="miss" role="img"></i></div>
+  </section>
+  <ol id="throws" aria-label="Viimeisimmät heitot"></ol>
+  <ol id="board" aria-label="Pistetilanne" hidden></ol>
+  <button id="menuBtn" class="wood" aria-label="Valikko"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <button id="turn" class="wood">
+    <svg viewBox="0 0 40 40"><rect x="5" y="15" width="30" height="10" rx="3"/></svg><span>Poikittain</span></button>
+  <p id="hint"></p>
+</div>
+<div id="banner" role="status" hidden><b></b><span></span></div>
+
+<div id="sheet"><div class="wood" id="home">
+  <h1 id="title">Mölkky</h1>
+  <p id="lead">Kerää tasan 50 pistettä mahdollisimman vähillä heitoilla.</p>
+  <ol id="log" hidden></ol>
+  <ol id="rank" class="list" hidden></ol>
+  <button id="go" disabled>Ladataan peliä…</button>
+  <button id="fresh" class="plain" hidden>Aloita alusta</button>
+  <button id="party" class="row"><svg class="face" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-4 3-6 6.5-6s6.5 2 6.5 6M16 5a3.5 3.5 0 010 6.5M18.5 14.5c2 .8 3 2.7 3 5.5"/></svg><span><b>Pelaajat</b><small id="partyNow">Yksinpeli</small></span>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+  <button id="look" class="row"><img id="lookScene" alt=""><img id="lookWood" alt=""><span><b>Maisema ja keilat</b><small id="lookNow"></small></span>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+  <button id="install" class="plain" hidden>Asenna laitteelle</button>
+  <p id="installHelp" hidden></p>
+  <details><summary>Säännöt ja ohjaus</summary>
+    <ul>
+      <li>Tartu kapulaan ja pyyhkäise ylöspäin sormella tai hiirellä. Nopeus määrää heiton pituuden ja liikkeen pituus kaaren korkeuden.</li>
+      <li>Vino pyyhkäisy ohjaa heittoa: vasemmalle pyyhkäisty lentää vasemmalle. Isommin käännyt raahaamalla maisemaa sivulle tai napauttamalla keilaa.</li>
+      <li>Kapulaa voi heilutella ja kääntää ennen heittoa. Vain viimeinen liike ylöspäin ratkaisee.</li>
+      <li>Vedä kapulaa sivulle: se kääntyy mukana. Poikittain se osuu leveälle, pitkittäin yhteen keilaan. Vasemman alakulman nappi vaihtaa ääriasentojen välillä.</li>
+      <li>Matala heitto vierii pitkälle, korkea pomppaa ja jää lähelle putoamiskohtaa.</li>
+      <li>Yksi kaatunut keila antaa numeronsa verran pisteitä, useampi kaatuneiden lukumäärän.</li>
+      <li>Keila on kaatunut vain, jos se makaa kokonaan maassa. Kaatuneet nostetaan pystyyn siihen, mihin ne jäivät.</li>
+      <li>Jos pisteet ylittävät 50, ne putoavat 25:een.</li>
+      <li>Yksinpelissä kolme hutia peräkkäin päättää pelin. Moninpelissä se pudottaa pelaajan, jos sääntö on käytössä.</li>
+      <li>Moninpelin voittaa ensimmäisenä tasan 50 pistettä saanut tai viimeisenä mukana oleva.</li>
+      <li>Napauta ruutua pistelaskun jälkeen, niin seuraava heitto alkaa heti.</li>
+      <li>Näppäimistöllä: nuolet tähtäävät, välilyönti pohjassa lataa ja irrotus heittää, K kääntää kapulan, Esc avaa valikon.</li>
+    </ul></details>
+</div>
+<div class="wood" id="crew" hidden>
+  <h2 id="hp">Pelaajat</h2>
+  <form id="add"><input id="name" aria-labelledby="hp" placeholder="Nimi, tai useita pilkulla" autocomplete="off" autocapitalize="words" enterkeyhint="done" maxlength="200"><button>Lisää</button></form>
+  <ol id="names" class="list"></ol>
+  <p id="crewHelp"></p>
+  <button id="elim" role="switch" aria-checked="true"><span>Kolme hutia pudottaa pelistä</span><b>Kyllä</b></button>
+  <button id="crewDone" class="done">Valmis</button>
+</div>
+<div class="wood" id="choose" hidden>
+  <h2 id="hs" tabindex="-1">Maisema</h2>
+  <div id="scenes" class="pick" data-key="scene" role="radiogroup" aria-labelledby="hs"></div>
+  <h2 id="hw">Keilojen puu</h2>
+  <div id="woods" class="pick" data-key="wood" role="radiogroup" aria-labelledby="hw"></div>
+  <button id="done" class="done">Valmis</button>
+</div></div>
+<script type="module">
+import('./src/asennus.js');
+import('./src/game.js').catch(e=>{document.getElementById('go').textContent='Lataus epäonnistui';document.getElementById('lead').textContent='Peli ei käynnistynyt: '+e.message})
+</script>
+</body>
+</html>
