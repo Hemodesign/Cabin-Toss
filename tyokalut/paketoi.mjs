@@ -14,7 +14,7 @@ fs.writeFileSync('lib/LISENSSIT.txt', ['three', '@fontsource/figtree', '@fontsou
 
 // Offline-välimuisti
 const pics = fs.readdirSync('img').sort().map(f => `img/${f}`), libs = fs.readdirSync('lib').filter(f => !f.endsWith('.txt')).sort().map(f => `lib/${f}`);
-const list = ['index.html', ...['style.css', 'asennus.js', 'game.js', 'ele.js', 'scene.js', 'sim.js'].map(f => 'src/' + f), 'manifest.json', 'kuvake-192.png', 'kuvake-512.png', ...libs, ...pics], sum = crypto.createHash('sha256');
+const list = ['index.html', ...['style.css', 'asennus.js', 'game.js', 'ele.js', 'heitto.js', 'scene.js', 'sim.js'].map(f => 'src/' + f), 'manifest.json', 'kuvake-192.png', 'kuvake-512.png', ...libs, ...pics], sum = crypto.createHash('sha256');
 for (const f of list) sum.update(f).update(fs.readFileSync(f));
 fs.writeFileSync('sw.js', `// Tehty komennolla npm run paketoi, älä muokkaa käsin
 const APP = '${name}-', CACHE = APP + '${sum.digest('hex').slice(0, 12)}', FILES = ${JSON.stringify(['./', ...list])};

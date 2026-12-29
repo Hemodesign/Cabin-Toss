@@ -44,7 +44,7 @@ Aja `npm run paketoi` jokaisen muutoksen jälkeen. Se kokoaa ladattavan tiedosto
 
 | Kansio | Sisältö |
 |---|---|
-| `src/` | pelin koodi: `game.js` kulku ja valikot, `ele.js` heittoele, `scene.js` 3D-näkymä, `sim.js` säännöt ja fysiikka, `asennus.js` asennus |
+| `src/` | pelin koodi: `game.js` kulku ja valikot, `ele.js` heittoele, `heitto.js` heiton voima ja kaari, `scene.js` 3D-näkymä, `sim.js` säännöt ja fysiikka, `asennus.js` asennus |
 | `img/` | maisemat, pinnat ja valikon kuvat |
 | `lib/` | three.js, Rapier ja fontit |
 | `testit/` | `test.js` testaa säännöt, eleet ja fysiikan. Muut ajavat pelin selaimessa (vaatii Playwrightin) tai mittaavat fysiikkaa, esim. `node testit/peli.mjs kuva 1280 720 hiiri`. |
