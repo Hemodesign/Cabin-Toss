@@ -12,7 +12,7 @@ Pölkky on keilojen heittopeli selaimeen, tietokoneelle ja puhelimelle. Pelaa yk
 ## Ominaisuudet
 
 - 3D-näkymä ja fysiikka: keilat kaatuvat, nojaavat ja nousevat pystyyn siihen, mihin ne jäivät
-- Yksinpeli ja vuoropeli, Mölkyn pistelasku
+- Yksinpeli ja vuoropeli, tavoitteena tasan 50 pistettä
 - Viisi maisemaa ja neljä puulajia
 - Toimii hiirellä, kosketuksella ja näppäimistöllä
 - Asennettavissa laitteelle, jolloin peli toimii ilman nettiyhteyttä

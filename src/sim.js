@@ -1,4 +1,4 @@
-// Mölkyn fysiikka ja säännöt. Ei piirtoa: samaa tiedostoa käyttävät peli ja testit.
+// Pelin fysiikka ja säännöt. Ei piirtoa: samaa tiedostoa käyttävät peli ja testit.
 // Mitat metreinä. Heittäjä on origossa ja heittää suuntaan -z.
 import RAPIER from '@dimforge/rapier3d-compat';
 
