@@ -16,7 +16,7 @@ for (const [L, T] of pairs) {
   const { rel, out } = r, a = out[rel], F = out.slice(rel), top = Math.max(...F.map(k => k.y)), e = out.at(-1), nx = F[3] ?? e, v1 = F[Math.min(5, F.length - 1)];
   const dp = i => Math.abs(out[i].pitch - out[i - 1].pitch) + Math.abs(out[i].fov - out[i - 1].fov), sj = F.slice(1).map((k, i) => k.sy - F[i].sy);
   console.log(`${L} px ${T} ms: irtoaa y ${a.y.toFixed(2)} z ${a.z.toFixed(2)} | nousu ${(top - a.y).toFixed(3)} m | osuu z ${e.z.toFixed(2)} | alkukulma ${(Math.atan2(v1.y - a.y, a.z - v1.z) * 57.3).toFixed(0)}° loppukulma ${(Math.atan2(e.y - out.at(-4).y, out.at(-4).z - e.z) * 57.3).toFixed(0)}° | lento ${((F.length - 1) / 60).toFixed(2)} s`);
-  const jerk = Math.max(...F.slice(1, 4).map((k, i) => Math.abs(k.ez - F[i].ez))); if (jerk > .02 || v1.y < a.y) { console.log('VIRHE: kamera nykäisee tai kapula lähtee alaspäin'); process.exitCode = 1; }
+  const jerk = Math.max(...F.slice(1, 4).map((k, i) => Math.abs(k.ez - F[i].ez))); if (jerk > .02 || F[2].y < a.y) { console.log('VIRHE: kamera nykäisee tai kapula lähtee alaspäin'); process.exitCode = 1; }
   console.log('   ruudulla y:', F.filter((_, i) => i % 3 === 0).map(k => k.sy.toFixed(0)).join(' ')); console.log('   kamera z  :', F.slice(0, 9).map(k => k.ez.toFixed(2)).join(' '), '| kallistus', F.slice(0, 9).map(k => k.pitch.toFixed(1)).join(' '), '| fov', F.slice(0, 4).map(k => k.fov.toFixed(1)).join(' '));
 }
 console.log('virheet', bad); await b.close(); srv.close();

@@ -7,7 +7,7 @@ const b = await chromium.launch(), p = await b.newPage({ viewport: touch ? { wid
 p.on('pageerror', e => bad.push(e.message)); await p.goto(`http://localhost:${srv.address().port}/`); await p.waitForSelector('#go:not([disabled])', { timeout: 30000 }).catch(() => {});
 await p.getByRole('button', { name: 'Pelaa' }).first().click(); await p.waitForTimeout(2500);
 const say = () => p.evaluate(() => document.getElementById('hud').innerText.replace(/\s+/g, ' '));
-for (const [L, T, lift] of [[220, 300, 70], [280, 400, 140]]) {
+for (const [L, T, lift] of [[260, 300, 70], [300, 400, 140]]) {
   await p.evaluate(([L, T, lift, touch]) => { const c = document.getElementById('view'); c.setPointerCapture = () => {}; const x = innerWidth / 2, y = innerHeight * (touch ? .8 : .78);
     const f = (t, dy, ts) => { const e = new PointerEvent(t, { pointerId: 1, pointerType: touch ? 'touch' : 'mouse', clientX: x, clientY: y - dy, bubbles: true }); Object.defineProperty(e, 'timeStamp', { value: 1e3 + ts }); c.dispatchEvent(e); };
     f('pointerdown', 0, 0); for (let q = 8; q <= T; q += 8) { const u = q / T; f('pointermove', L * u * u * (3 - 2 * u), 400 + q); } for (let q = 16; q < lift; q += 16) f('pointermove', L + (q % 32 ? .3 : 0), 400 + T + q); f('pointerup', L, 400 + T + lift); }, [L, T, lift, touch]);

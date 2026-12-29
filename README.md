@@ -32,7 +32,7 @@ Mölkky-peli selaimeen, tietokoneelle ja puhelimelle. Pelaa yksin ennätystä va
 | Kapulan asento | vedä kapulan päästä tai vierestä, tai kulmanappi, tai hiiren rulla | K |
 | Valikko | valikkonappi | Esc |
 
-Pyyhkäisyn nopeus määrää heiton pituuden ja liikkeen pituus kaaren korkeuden. Nopea liike ylöspäin on aina heitto, myös kapulan päästä tartuttuna.
+Pieni ja kevyt liike jää lyhyeksi, kunnon heilautus yltää keiloille ja nopea lentää yli. Pitkä liike nostaa kaarta. Nopea liike ylöspäin on aina heitto, myös kapulan päästä tartuttuna.
 
 ## Kehitys
 
