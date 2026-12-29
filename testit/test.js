@@ -76,7 +76,9 @@ for (const mouse of [false, true]) { const go = (v, len) => { let top = 0, hits 
   for (const v of mouse ? [.9, 1.4, 2, 2.8] : [.9, 1.4, 1.9, 2.3]) for (const len of [245, 340]) { const r = go(v, len); assert(r.top > .05 && r.hits >= 5, 'perusheitto'); }
   // Pieni ja kevyt liike jää selvästi vajaaksi
   for (const v of [.6, .9, 1.2]) for (const len of [80, 110, 140]) { const r = go(v, len); assert(r.dist < 3 && r.hits === 0, 'pieni ja kevyt'); }
-  assert(go(.32, 240).dist < 2.6, 'lyhyt'); assert(go(mouse ? 6 : 3.3, 240).dist > 5, 'pitkä'); assert(go(1.5, 480).top > go(1.5, 240).top + .05, 'kaari'); }
+  assert(go(.32, 240).dist < 2.6, 'lyhyt'); assert(go(mouse ? 6 : 4.7, 240).dist > 5, 'pitkä'); assert(go(1.5, 480).top > go(1.5, 240).top + .05, 'kaari'); }
+// Sormella vähän kovempi heitto pitenee vähän, eikä pituus hyppää missään kohdassa
+for (const len of [250, 340, 450]) { const d = v => aim({ v, len }, false).dist; assert(d(2.8) < 3.85 && d(3.2) < 4.1 && d(4) < 5.1, 'vähän kovempi'); for (let v = 1; v < 6; v += .1) assert(d(v + .1) - d(v) < .18, `hyppy ${len} ${v}`); }
 // Monta heittoa peräkkäin
 { const s = createSim(); let g = newGame(), n = 0;
   while (!g.over && n++ < 60) { const L = s.layout(), need = 50 - g.score, t = L.find(p => p.n === need) || L[n % 12];
