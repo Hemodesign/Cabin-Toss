@@ -16,11 +16,14 @@ const reach = (v, P) => {
 };
 // Pyyhkäisyn pituus -> lähtökulma (rad): lyhyt lentää matalana, pitkä kaartaa korkealta
 export const arc = len => .2 + .45 * Math.min(1, len / 650) ** 1.35;
-// Yläkautta kapula lähtee ylhäältä lähes suoraan kohti maata. Kova pyyhkäisy lisää iskun vauhtia, ei juuri pituutta: kapula menee sinne, minne se lyödään.
-const REACH_OVER = [[0, 1.9], [.3, 2.2], [.56, 3.54], [5, 3.62], [8, 3.65], [15, 3.68]];
-export function over({ v, len }, mouse) {
-  const dist = Math.min(reach(mouse ? v / 1.25 : v, REACH_OVER), reach(v * (len * 1.4 / (mouse ? FULL_MOUSE : FULL)) ** 1.5, POWER));
-  return { dist, el: -.04 - .06 * Math.min(1, Math.max(0, v - 1.5) / 3) + .12 * Math.max(0, dist - 3.7) - .1 * Math.max(0, 3.4 - dist) };
+// Yläkautta: pyyhkäisyn nopeus antaa lähtövauhdin (m/s) ja nostokorkeus lähtökorkeuden, putoamiskohta seuraa niistä.
+// Matalalta kova heitto jyrää kasaan, samalla vauhdilla korkealta mennään yli, ja liian kova lentää yli matalaltakin.
+const SPEED = [[0, 2.5], [.5, 3.8], [.8, 4.4], [1.2, 5.6], [1.8, 5.95], [2.5, 6.3], [3.3, 7], [4.2, 8.5], [7, 12]], SHORT = 150;
+export function over({ v, len }, start, yaw = 0) {
+  const V = reach(v * Math.min(1, len / SHORT), SPEED), el = -.03 - .22 * Math.max(0, start.y - .66), s = V * Math.sin(el);
+  const d = V * Math.cos(el) * (s + Math.sqrt(s * s + 2 * 9.81 * (start.y - .03))) / 9.81;      // lennon pituus maahan
+  const ahead = start.x * Math.sin(yaw) - start.z * Math.cos(yaw), aside = start.x ** 2 + start.z ** 2 - ahead ** 2;
+  return { dist: ahead + Math.sqrt(Math.max(.1, d * d - aside)), el };
 }
 // Suunta yläkautta (rad). dx, up = pyyhkäisy, toPile = kulma ruudulla kapulasta kasaan pystysuorasta mitattuna.
 // Suoraan alas, kohti kasaa ja kaikki siltä väliltä lentää kasaan. Vasta selvästi sen ohi pyyhkäisy kääntää heittoa.

@@ -21,13 +21,13 @@ export function gesture({ x, y, t }, unit = 1, mouse = false, down = false) {
   let hi = first, flip = null; const turned = e => ({ x: e.x, y: -e.y, t: e.t });
   const smash = (f, e) => f && f.v >= SMASH && first.y - (e.y - f.up * unit) >= RAISE * unit ? f : null;
   function overhand(e) {
-    if (e.y <= hi.y) { hi = { x: e.x, y: e.y, t: e.t }; flip = null; return false; }
-    flip ??= gesture(turned(hi), unit, mouse, true); const f = flip.move(turned(e)); return f.len >= 40 && !!smash(f, e);
+    if (e.y <= hi.y) { hi = { x: e.x, y: e.y, t: e.t }; flip = null; return 0; }
+    flip ??= gesture(turned(hi), unit, mouse, true); const f = flip.move(turned(e)); return f.len >= 40 && smash(f, e) ? f.up * unit : 0;      // isku menossa: matka alas pikseleinä
   }
 
   const far = e => Math.hypot(e.x - p.x, e.y - p.y) / unit;
   function move(e) {
-    const over = !down && overhand(e);
+    const over = down ? 0 : overhand(e);
     // Pitkä väli tapahtumissa on tauko vain, jos sormi on lähes paikallaan. Iso hyppy tarkoittaa, että laite nykii kesken liikkeen.
     const gap = e.t - p.t > WIN + 10 && far(e) < 40 ? { x: p.x, y: p.y, t: e.t - 16 } : null;      // paikallaan pysyvä sormi ei lähetä tapahtumia
     if (gap) { rest(gap); restart(gap); s = [gap]; p = gap; }
