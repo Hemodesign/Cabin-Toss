@@ -18,12 +18,12 @@ const reach = (v, P) => {
 export const arc = len => .2 + .45 * Math.min(1, len / 650) ** 1.35;
 // Yläkautta: pyyhkäisyn nopeus antaa lähtövauhdin (m/s) ja nostokorkeus lähtökorkeuden, putoamiskohta seuraa niistä.
 // Matalalta kova heitto jyrää kasaan, samalla vauhdilla korkealta mennään yli, ja liian kova lentää yli matalaltakin.
-const SPEED = [[0, 2.5], [.5, 3.8], [.8, 4.4], [1.2, 5.6], [1.8, 5.95], [2.5, 6.3], [3.3, 7], [4.2, 8.5], [7, 12]], SHORT = 150;
+const SPEED = [[0, .6], [.3, 1.2], [.55, 2.1], [.85, 3.6], [1.2, 5.6], [1.8, 5.95], [2.5, 6.3], [3.3, 7], [4.2, 8.5], [7, 12]], SHORT = 150;
 export function over({ v, len }, start, yaw = 0) {
   const V = reach(v * Math.min(1, len / SHORT), SPEED), el = -.03 - .22 * Math.max(0, start.y - .66), s = V * Math.sin(el);
   const d = V * Math.cos(el) * (s + Math.sqrt(s * s + 2 * 9.81 * (start.y - .03))) / 9.81;      // lennon pituus maahan
   const ahead = start.x * Math.sin(yaw) - start.z * Math.cos(yaw), aside = start.x ** 2 + start.z ** 2 - ahead ** 2;
-  return { dist: ahead + Math.sqrt(Math.max(.1, d * d - aside)), el };
+  return { dist: ahead + Math.sqrt(Math.max(.1, d * d - aside)), el, tumble: 9 * Math.min(1, V / 5.6) };      // kevyt heitto pyörii hitaammin, ettei se vieri maassa kasaan
 }
 // Suunta yläkautta (rad). dx, up = pyyhkäisy, toPile = kulma ruudulla kapulasta kasaan pystysuorasta mitattuna.
 // Suoraan alas, kohti kasaa ja kaikki siltä väliltä lentää kasaan. Vasta selvästi sen ohi pyyhkäisy kääntää heittoa.

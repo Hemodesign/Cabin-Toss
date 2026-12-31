@@ -179,7 +179,7 @@ const near = () => camera.aspect > 1.2 ? .8 : 1;
 const aimFov = () => near() * clamp(2 * Math.atan(1.2 / (focus + .3)) * 180 / Math.PI, 17, 40);
 // Heitto lähtee siitä, missä kapula on kädessä, ja siinä asennossa, johon se on käännetty.
 const face = (q = new T.Quaternion()) => q.setFromAxisAngle(YAX, -yaw);
-function toss({ dist, el }, side, tumble = 0) {
+function toss({ dist, el, tumble = 0 }, side) {
   const p = log.position, s = { x: p.x, y: clamp(p.y, .3, 1.7), z: p.z }, rot = face().multiply(pose); yaw = clamp(yaw + side, -1.3, 1.3);
   sim.launch({ start: s, yaw, dist: clamp(dist, Math.hypot(s.x, s.z) + .3, 12), el, rot, tumble });
   phase = 'fly'; clock = 0; saidLast = false; pull = hand.x = hand.y = 0; power = 0; hud();
@@ -265,7 +265,7 @@ const drop = e => {
     if (e.type === 'pointerup' && f.toss) return toss(aim(f.toss, q.mouse), clamp(Math.atan2(f.toss.dx, Math.max(f.toss.up, 1)) * .3, -.25, .25));
     if (e.type === 'pointerup' && f.over) {
       hand.x = e.clientX - q.x; hand.y = e.clientY - q.y - f.over.up * q.unit; place();      // lähtee siltä korkeudelta, jolle se nostettiin
-      const side = overSide(f.over, toPile(f.over.dx * q.unit)); return toss(over(f.over, log.position, yaw + side), side, 9); }
+      const side = overSide(f.over, toPile(f.over.dx * q.unit)); return toss(over(f.over, log.position, yaw + side), side); }
     if (f.held) $('hint').textContent = 'Päästä irti kesken heilautuksen'; else if (f.short) $('hint').textContent = 'Pyyhkäise pidemmälle ylöspäin';
   } else if (f && !tap) settle();
   else if (e.type === 'pointerup' && tap) {

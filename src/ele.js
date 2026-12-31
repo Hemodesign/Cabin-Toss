@@ -4,7 +4,7 @@
 const CONE = 1.8;                       // heitossa on sivuliikettä enintään CONE kertaa nousun verran
 const ONSET = .3;                       // liike alkaa ja loppuu, kun vauhtia on tämä osuus huipusta
 const GRACE = 250;                      // rauhallinen käsi pysähtyy ennen irrotusta: heitto on voimassa vielä näin kauan (ms)
-const RAISE = 110, SMASH = .75;         // yläkautta: liike alkaa näin paljon tartuntakohdan yläpuolelta ja on vähintään näin nopea
+const RAISE = 110, SMASH = .45;         // yläkautta: liike alkaa näin paljon tartuntakohdan yläpuolelta ja on vähintään näin nopea
 const UP = 18, LEN = 70;                // lyhin heitto: nousu ja koko pituus (ruutu on 440 x 760 yksikköä)
 
 export function gesture({ x, y, t }, unit = 1, mouse = false, down = false) {
