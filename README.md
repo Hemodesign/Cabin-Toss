@@ -28,7 +28,6 @@ Pölkky on keilojen heittopeli selaimeen, tietokoneelle ja puhelimelle. Pelaa yk
 | Toiminto | Hiiri tai kosketus | Näppäimistö |
 |---|---|---|
 | Heitto | tartu kapulaan ja pyyhkäise ylöspäin | välilyönti pohjaan ja irrotus |
-| Heitto yläkautta | nosta kapula ylös ja pyyhkäise nopeasti alaspäin | |
 | Suunta | pyyhkäisyn suunta, tai raahaa maisemaa sivulle | nuolet |
 | Kapulan asento | vedä kapulan päästä tai vierestä, tai kulmanappi, tai hiiren rulla | K |
 | Valikko | valikkonappi | Esc |

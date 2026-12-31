@@ -139,7 +139,7 @@ export function createSim() {
 
     // start: kapulan lähtöpiste, yaw: suunta (0 = -z, + oikealle), dist: matka viivalta putoamiskohtaan, el: lähtökulma (rad),
     // turn: kapulan kulma ylhäältä katsottuna (0 = poikittain, ±PI/2 = pitkittäin), tai rot: mikä tahansa asento kvaterniona
-    launch({ start, yaw, dist, turn = 0, el = 0.2, rot, tumble = 0 }) {
+    launch({ start, yaw, dist, turn = 0, el = 0.2, rot }) {
       const tx = Math.sin(yaw) * dist - start.x, tz = -Math.cos(yaw) * dist - start.z;
       const d = Math.max(0.3, Math.hypot(tx, tz));
       const v = Math.sqrt(9.81 * d * d / (2 * Math.cos(el) ** 2 * (d * Math.tan(el) + start.y - R)));
@@ -152,8 +152,6 @@ export function createSim() {
       // Kapula pyörii eteenpäin oman akselinsa ympäri sitä enemmän, mitä poikittaisempi se on. Asento säilyy lennossa.
       const u = axis(log), spin = -h * 4 * (u.x * Math.cos(yaw) + u.z * Math.sin(yaw));
       log.setAngvel({ x: u.x * spin, y: u.y * spin, z: u.z * spin }, true);
-      // Yläkautta heitetty kapula pyörii koko matkan eteenpäin, pitkittäin tai pystyssä siis päittäin ympäri
-      if (tumble) log.setAngvel({ x: tz / d * tumble, y: 0, z: -tx / d * tumble }, true);
       flying = true; landed = false; land = null; time = quiet = 0; hitAt.clear();
     },
 
