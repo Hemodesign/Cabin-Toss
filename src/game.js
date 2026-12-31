@@ -31,7 +31,8 @@ const log = makeLog(); scene.add(log); setWood([...meshes.values()], log, store.
 
 // match = koko ottelu, who = heittovuorossa oleva, game = hänen pisteensä ja heittonsa
 let match = newMatch(store.names, store.elim), who = 0, game = match.players[0].game, phase = 'title';    // title | aim | fly | count | lift | over
-let yaw = 0, focus = 3.6, pull = 0, power = 0, charge = null;
+const focus = 3.6;                      // kamera katsoo aina avausetäisyydelle
+let yaw = 0, pull = 0, power = 0, charge = null;
 let clock = 0, lift = null, outcome = null, saidLast = false;
 const eye = new T.Vector3(0, 1.15, 0), look = new T.Vector3(1.8, .9, -8); let fov = 50, snap = true, shot = '', shotT = 0;
 
@@ -44,10 +45,8 @@ const same = () => match.players.map(p => p.name).join('\n') === store.names.joi
 const begun = () => !match.over && match.players.some(p => p.game.throws.length) && same();
 
 const needed = () => { const n = 50 - game.score; return n <= 12 ? n : 0; };
-const polar = p => ({ yaw: Math.atan2(p.x, -p.z), d: Math.hypot(p.x, p.z) });
-function aimAt(p) { const a = polar(p); yaw = clamp(a.yaw, -1.1, 1.1); focus = clamp(a.d, 2.2, 9); }
 // Jokainen heitto alkaa samasta tähtäyksestä kuin peli: suoraan eteen, avausetäisyydelle
-function aimHome() { yaw = 0; focus = 3.6; }
+function aimHome() { yaw = 0; }
 
 // --- Käyttöliittymä ---
 const chip = t => `<li class="${t.pts ? '' : 'zero'}">${t.pts || 'huti'}</li>`;
@@ -196,15 +195,16 @@ function carry() {
 
 let g = null; const cv = $('view');
 // Tarttuuko kosketus kapulaan: etäisyys ruudulla kapulan akselista, reunus GRAB pikseliä kapulan pinnan ulkopuolella
-const GRAB = 16, ends = [new T.Vector3(), new T.Vector3()];
+const GRAB = 16, ABOVE = .7, ends = [new T.Vector3(), new T.Vector3()];
 // Kapulan keskipisteessä on näkymätön pallo. Keskeltä tartuttu kapula on kädessä (hold), päistä tai vierestä pallo pyörii (spin).
+// Kapulan yläpuolella alue on matalampi (ABOVE), jotta siitä voi vetää kuvaa sivulle.
 function grip(x, y) {
   log.updateWorldMatrix(true, false);
   const px = d => innerHeight / 2 / Math.tan(camera.fov * Math.PI / 360) / d, D = log.position.distanceTo(camera.position), r = R * px(D);
   const [a, b] = ends.map((v, i) => { v.set(0, i ? LOG_H / 2 : -LOG_H / 2, 0).applyMatrix4(log.matrixWorld).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; });
   const dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy), cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2, ball = Math.max(LOG_H / 2 * px(D) * 1.3, 80);
   const k = L ? ((x - cx) * dx + (y - cy) * dy) / L : 0, e = Math.abs(k) - L / 2, off = Math.hypot(Math.max(0, e), L ? ((x - cx) * dy - (y - cy) * dx) / L : Math.hypot(x - cx, y - cy));
-  const kind = off < r + GRAB && Math.abs(k) < Math.max(L * .3, r + 6) ? 'hold' : off < r + GRAB || Math.hypot(x - cx, y - cy) < ball ? 'spin' : null;
+  const kind = off < r + GRAB && Math.abs(k) < Math.max(L * .3, r + 6) ? 'hold' : off < r + GRAB || Math.hypot(x - cx, (y - cy) / (y < cy ? ABOVE : 1)) < ball ? 'spin' : null;
   return { kind, cx, cy, ball };
 }
 // Ruudun piste pallon pinnalla kameran koordinaatistossa. Pallon reunan ulkopuolella veto kallistaa kapulaa ruudun tasossa.
@@ -250,10 +250,6 @@ const drop = e => {
     if (e.type === 'pointerup' && f.toss) return toss(aim(f.toss, q.mouse), clamp(Math.atan2(f.toss.dx, Math.max(f.toss.up, 1)) * .3, -.25, .25));
     if (f.held) $('hint').textContent = 'Päästä irti kesken heilautuksen'; else if (f.short) $('hint').textContent = 'Pyyhkäise pidemmälle ylöspäin';
   } else if (f && !tap) settle();
-  else if (e.type === 'pointerup' && tap) {
-    const L = sim.layout().map(p => { const v = new T.Vector3(p.x, PIN_H / 2, p.z).project(camera); return { ...p, d: Math.hypot((v.x + 1) / 2 * innerWidth - e.clientX, (1 - v.y) / 2 * innerHeight - e.clientY) }; });
-    const c = L.reduce((a, b) => a.d < b.d ? a : b); if (c.d < 60) { aimAt(c); hud(); }
-  }
 };
 // Hiiren rulla kääntää kapulaa pystyakselin ympäri
 cv.addEventListener('wheel', e => {
